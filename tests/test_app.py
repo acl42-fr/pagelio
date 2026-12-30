@@ -308,6 +308,32 @@ class Fenetre(unittest.TestCase):
         self.assertFalse(e.isAccepted())
         self.assertEqual(self.value(v), "SAISIE")
 
+    def test_ouverture_en_haut_de_page(self):
+        path = make("haut.pdf", pages=3)
+        zooms = {}
+        for zd in ("Largeur", "Page entière", "100 %"):
+            for wait in (0, 150):   # 0 : double-clic dans Windows, fenêtre pas encore à sa taille
+                win = M.MainWindow()
+                win.zoom_default.setCurrentText(zd)
+                win.show()
+                if wait:
+                    QTest.qWait(wait)
+                win.open_file(path)
+                QTest.qWait(150)
+                v = win.current_view()
+                self.assertEqual(v.verticalScrollBar().value(), 0, (zd, wait))
+                zooms.setdefault(zd, set()).add(round(v.zoom, 2))
+                # plus loin dans le document, redimensionner garde la page en cours
+                v.goto_page(1)
+                win.resize(win.width() - 300, win.height())
+                QTest.qWait(100)
+                self.assertEqual(v.current_page(), 1)
+                win.close()
+        self.win.zoom_default.setCurrentText("Largeur")
+        self.assertEqual(zooms["100 %"], {1.0})
+        self.assertTrue(all(len(z) == 1 for z in zooms.values()), zooms)
+        self.assertLess(max(zooms["Page entière"]), min(zooms["Largeur"]))
+
     def test_detecter_les_champs(self):
         bon().save(tmp("bon.pdf"))
         v = self.open(tmp("bon.pdf"))

@@ -2,7 +2,7 @@
 from collections import OrderedDict
 
 import pymupdf
-from PySide6.QtCore import Qt, QRectF, QPointF, Signal, QTimer
+from PySide6.QtCore import Qt, QPoint, QRectF, QPointF, Signal, QTimer
 from PySide6.QtGui import QImage, QPainter, QColor, QPen, QBrush, QKeySequence
 from PySide6.QtWidgets import (QGraphicsView, QGraphicsScene, QGraphicsItem, QLineEdit,
                                QPlainTextEdit, QFrame)
@@ -232,7 +232,7 @@ class PdfView(QGraphicsView):
             return
         idx = max(0, min(idx, len(self.items) - 1))
         r = self.items[idx].sceneBoundingRect()
-        y = r.top() - GAP / 2
+        y = r.top() - GAP / 2 if idx else 0
         if y_pdf is not None:
             y = r.top() + y_pdf * self.zoom - 60
         self.verticalScrollBar().setValue(int(self.mapFromScene(QPointF(r.left(), y)).y()
@@ -276,7 +276,12 @@ class PdfView(QGraphicsView):
             return
         w = max(w for w, h in self.page_sizes)
         avail = self.viewport().width() - 2 * GAP - 20
-        self.set_zoom(avail / w)
+        # garder le haut de l'écran en place : zoomer autour du centre décalerait la page vers le bas
+        sb = self.verticalScrollBar()
+        top = sb.value() <= GAP
+        self.set_zoom(avail / w, QPoint(self.viewport().width() // 2, 0))
+        if top:
+            sb.setValue(0)
 
     def fit_page(self):
         self.fit_mode = "page"
@@ -299,8 +304,14 @@ class PdfView(QGraphicsView):
 
     def resizeEvent(self, ev):
         super().resizeEvent(ev)
+        QTimer.singleShot(0, self.refit)
+
+    def refit(self):
+        """Réapplique l'ajustement choisi (relu ici : il a pu changer depuis le redimensionnement)."""
         if self.fit_mode == "width":
-            QTimer.singleShot(0, self.fit_width)
+            self.fit_width()
+        elif self.fit_mode == "page":
+            self.fit_page()
 
     # ---------- outils ----------
     def set_tool(self, tool):

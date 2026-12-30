@@ -1299,8 +1299,12 @@ class MainWindow(QMainWindow):
         v.invert = self.acts["invert"].isChecked()
         v.setBackgroundBrush(QColor(theme.VIEW_BG[self.dark]))
         zd = self.zoom_default.currentText()
-        QTimer.singleShot(0, v.fit_width if zd == "Largeur" else v.fit_page if zd == "Page entière"
-                          else lambda: (setattr(v, "fit_mode", None), v.set_zoom(1.0)))
+        # fixé tout de suite : la fenêtre peut encore changer de taille juste après (double-clic dans Windows)
+        v.fit_mode = {"Largeur": "width", "Page entière": "page"}.get(zd)
+        if v.fit_mode is None:
+            v.set_zoom(1.0)
+            v.verticalScrollBar().setValue(0)
+        QTimer.singleShot(0, v.refit)
         if pdf.doc.is_form_pdf:
             self.status("Formulaire : clique dans une zone à remplir pour écrire (Tab = champ suivant, "
                         "Entrée = valider).", 15000)
