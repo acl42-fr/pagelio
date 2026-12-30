@@ -1,32 +1,53 @@
+<p align="center"><img src="assets/pdfstudio.png" width="96" alt="Pagelio icon"></p>
+
 # Pagelio
 
-*Anciennement « Pagelio » (jusqu'à la version 1.4.0). Les identifiants internes gardent l'ancien nom pour ne perdre ni réglages, ni signatures, ni association PDF.*
+**A free, open-source PDF editor for Windows.** Edit, fill in, sign, convert and protect your PDFs. Your documents are processed on your PC and never uploaded.
 
-Logiciel libre sous licence [AGPL-3.0](LICENSE). Copyright (C) 2026 ACL. Fourni sans aucune garantie.
-Composants tiers et leurs licences : [COMPOSANTS.md](COMPOSANTS.md).
+[**Download the installer**](https://github.com/acl42-fr/pagelio/releases/latest) · [Version française](README.fr.md)
 
-Éditeur PDF pour Windows 11 (Python, PySide6, PyMuPDF).
+![Editing a PDF in Pagelio](docs/edit-en.png)
 
-- **Lancer** : `dist\Pagelio\Pagelio.exe` (raccourci sur le Bureau).
-- **Installer** : `dist\Pagelio-Setup-X.exe` (sans droits administrateur, dans le profil).
-- **Reconstruire** : `build.bat` (exe, installeur et zip, environ 3 min ; nécessite Inno Setup 6).
-- **Lancer depuis les sources** : `.venv\Scripts\python.exe run.py`.
-- **Dépendances** (versions figées) : `.venv\Scripts\python.exe -m pip install -r requirements.txt`.
+## What it does
 
-Mode d'emploi intégré : F1 ou Paramètres > Mode d'emploi. Interface en français, anglais, espagnol, allemand, italien et portugais (Paramètres > Langue) ; les textes sont dans `langues\*.json`, contrôlés par `tools_langues.py`.
+- **Edit**: rewrite an existing paragraph, add text, images and links, crop, add a watermark or page numbers.
+- **Fill in and sign**: fill in form fields, or turn a PDF without fields (even a scan) into a fillable form. Draw, type or import your signature.
+- **Redact**: permanently remove sensitive text and images, not just cover them.
+- **Comment**: highlight, underline, notes, shapes, arrows and stamps.
+- **Organize pages**: reorder, rotate, extract, insert, merge and split.
+- **Convert**: PDF to Word, Excel, PowerPoint, images, text, HTML or Markdown, and images, text or Office files to PDF.
+- **OCR**: make scanned pages searchable (French and English).
+- **Protect**: AES-256 password and permissions, file size reduction.
 
-## Fonctions
-- Lecture : onglets multi-documents, miniatures, signets, recherche, zoom, impression, glisser-déposer, fichiers récents.
-- Modifier : réécrire un paragraphe existant (retour à la ligne automatique), ajouter du texte, des images ou des liens, masquer en blanc, caviarder (zone ou recherche), recadrer, filigrane, numéros de page, aplatir.
-- Commenter : surligner, souligner, barrer, notes, dessin libre, formes, flèches, tampons, avec la couleur, l'épaisseur et l'opacité réglables ; les annotations se déplacent, se modifient et se suppriment.
-- Remplir et signer : remplissage des champs dans la page (Tab = champ suivant), coche, croix, date, signature dessinée, tapée ou importée (fond rendu transparent), création de champs à la main ou par détection automatique (pointillés, lignes, cases, cellules vides, scans), export et import JSON/CSV.
-- Pages : pivoter, supprimer, dupliquer, extraire, réordonner (glisser les miniatures), insérer, fusionner, fractionner, format A4.
-- Convertir : PDF vers Word, Excel, PowerPoint, images, texte, HTML ou Markdown ; images, Office, texte ou EPUB vers PDF (Office nécessite LibreOffice) ; OCR français/anglais.
-- Protéger : mot de passe AES-256 et permissions, retrait de protection, compression, métadonnées.
+The interface is available in English, French, Spanish, German, Italian and Portuguese, with a night mode.
 
-## Tests
-`.venv\Scripts\python.exe -m unittest discover tests` (réglages et fichiers séparés de ceux de l'utilisateur).
+| Detect fields in a flat PDF | Then fill it in |
+|---|---|
+| ![Field detection](docs/fields-en.png) | ![Filled form](docs/fill-en.png) |
 
-## Dépendances externes
-- LibreOffice (C:\Program Files\LibreOffice) : uniquement pour Word/Excel/PowerPoint → PDF.
-- OCR : les langues sont dans `tessdata\` (fra, eng), intégrées à l'exe.
+![Night mode](docs/dark-en.png)
+
+## Install
+
+1. Download `Pagelio-Setup-X.exe` from the [latest release](https://github.com/acl42-fr/pagelio/releases/latest).
+2. Run it. No administrator rights needed. A `.zip` version is also available.
+
+Developed and tested on Windows 11. The installer is **not code-signed**, so Windows SmartScreen may show an "unknown publisher" warning.
+
+Converting Office files to PDF requires [LibreOffice](https://www.libreoffice.org/).
+
+## Good to know
+
+- **Signatures are visual only.** They are not certificate-based digital signatures.
+- **Internet access** is only used to check for updates on GitHub at startup (can be turned off in Settings) and to download them.
+- Translations have not been reviewed by native speakers. Corrections are welcome.
+
+## Feedback
+
+Found a bug or have an idea? [Open an issue](https://github.com/acl42-fr/pagelio/issues). Please do not attach confidential PDFs: issues are public.
+
+## License
+
+[AGPL-3.0](LICENSE), without any warranty. Copyright (C) 2026 ACL. Third-party components: [COMPOSANTS.md](COMPOSANTS.md) (in French). Building from source: [DEVELOPPEMENT.md](DEVELOPPEMENT.md) (in French).
+
+Pagelio was called "PDF Studio" up to version 1.4.0. It is not affiliated with Qoppa Software's PDF Studio.
