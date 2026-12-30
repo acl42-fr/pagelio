@@ -6,7 +6,8 @@ from PySide6.QtWidgets import QDialog, QVBoxLayout, QHBoxLayout, QTextBrowser, Q
 SECTIONS = [
     ("Démarrer", """
 <p>Ouvre un PDF avec <b>Ouvrir</b> (Ctrl+O), en le <b>glissant</b> dans la fenêtre, ou par un clic droit
-sur le fichier &gt; <i>Ouvrir avec</i> &gt; PDF Studio.</p>
+sur le fichier &gt; <i>Ouvrir avec</i> &gt; PDF Studio.
+Si l'appli est déjà ouverte, le PDF s'ajoute en <b>onglet</b> dans la même fenêtre.</p>
 <p>Le <b>ruban</b> en haut regroupe les outils par onglet. Le <b>panneau de gauche</b> affiche les pages,
 signets, commentaires, champs de formulaire et la recherche.</p>
 <p>Tout se défait avec <b>Ctrl+Z</b> et se refait avec <b>Ctrl+Y</b>. <b>Échap</b> revient à l'outil Main.
@@ -17,8 +18,11 @@ Pense à <b>enregistrer</b> (Ctrl+S) : un point ● devant le nom de l'onglet si
 <p><b>Formulaire papier scanné</b> (pas de zones) : onglet <i>Remplir et signer</i> &gt; <b>Ajouter du texte</b>,
 puis clique à l'endroit voulu. <b>Coche</b>, <b>Croix</b> et <b>Date</b> se posent d'un clic.</p>
 <p><b>Détecter les champs</b> transforme un PDF sans zones (même scanné) en vrai formulaire : l'aperçu montre
-les zones trouvées, clique pour en ajouter ou en enlever, puis valide. Pour en ajouter une à la main, trace-la avec
-<b>Champ texte</b> ou <b>Champ case</b>.</p>
+les zones trouvées, en <b>vert</b> celles qui seront créées, en <b>gris</b> les incertaines. Clique sur une zone pour
+l'ajouter ou l'enlever, puis valide. Pour en ajouter une à la main, trace-la avec <b>Champ texte</b> ou
+<b>Champ case</b>. Les cases oui et non sont indépendantes : rien n'empêche de cocher les deux.</p>
+<p><b>Aplatir le formulaire</b> fige les réponses et les commentaires dans la page avant un envoi : ils ne sont plus modifiables.
+Garde une copie si tu dois encore le remplir.</p>
 <p>Un texte ajouté se <b>déplace</b> avec l'outil <i>Sélection</i> (glisser), se <b>modifie</b> par double-clic
 et se <b>supprime</b> avec Suppr.</p>"""),
     ("Signer", """
@@ -53,11 +57,19 @@ n'est jamais écrasé : le nouveau est numéroté « (2) ».</p>"""),
 convertir un scan en Word ou de chercher dedans.</p>
 <p><b>Scan vers Excel</b> : pas besoin d'OCR, la conversion lit elle-même les tableaux scannés (même de
 travers ou en paysage). Vérifie les chiffres : la lecture d'un scan peut faire des erreurs.</p>"""),
+    ("Imprimer", """
+<p><b>Imprimer</b> (Ctrl+P) : choisis l'imprimante, les pages (ex. 1-3,5), le nombre de copies, la couleur ou le
+<b>noir et blanc</b>, et l'ajustement à la feuille.</p>
+<p><b>Recto verso</b> : bord long pour tourner les pages comme un livre, bord court comme un calendrier. Le choix est
+grisé si l'imprimante ne le propose pas. L'imprimante, le recto verso et la couleur sont retenus.</p>"""),
     ("Protéger", """
 <p><b>Enregistrer protégé</b> (onglet Accueil) ou <i>Protéger</i> &gt; <b>Interdire la modification</b> :
 choisis un mot de passe de protection et les droits laissés (remplir, imprimer, copier). Un mot de passe
 d'ouverture est facultatif.</p>
-<p>Un PDF protégé que tu modifies puis enregistres (Ctrl+S) <b>garde sa protection</b>.</p>
+<p>Un PDF protégé que tu modifies puis enregistres (Ctrl+S) <b>garde sa protection</b>. L'<b>OCR</b>, la
+<b>réduction de taille</b> et le <b>format A4</b> l'enlèvent : l'appli te prévient à l'enregistrement.</p>
+<p><b>Retirer la protection</b> enregistre le PDF sans mot de passe ni restrictions. Si la modification est interdite,
+il faut le mot de passe de protection.</p>
 <p><b>Réduire la taille</b> compresse les images d'un PDF trop lourd pour un e-mail.</p>"""),
     ("Paramètres", """
 <p><b>Mode nuit</b> pour l'interface, <b>Pages sombres</b> pour lire dans le noir, zoom à l'ouverture,
