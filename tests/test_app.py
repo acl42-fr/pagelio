@@ -18,7 +18,7 @@ from PySide6.QtCore import QSettings  # noqa: E402
 from PySide6.QtGui import QCloseEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
-from app import core, main as M, ops, single  # noqa: E402
+from app import autofields, core, main as M, ops, single  # noqa: E402
 
 M.QSettings = lambda *a: QSettings(os.path.join(TMP.name, "t.ini"), QSettings.IniFormat)
 app = QApplication.instance() or QApplication([])
@@ -176,6 +176,92 @@ class Fichiers(unittest.TestCase):
                                                  "f_p2 (2).pdf", "f_p2.pdf"])
 
 
+def bon():
+    """Formulaire dessiné : ligne, tirets, tableau, cadre, cases, sommaire, titre souligné."""
+    d = pymupdf.open()
+    p = d.new_page()
+    p.insert_text((50, 60), "BON D'INTERVENTION", fontsize=16)
+    p.insert_text((50, 100), "Client :")
+    p.draw_line((100, 102), (300, 102))
+    p.insert_text((320, 100), "Date : ____________")
+    p.insert_text((50, 130), "Titre souligné")
+    p.draw_line((50, 132), (125, 132))
+    for i, h in enumerate(["Article", "Quantité", "Prix"]):
+        p.insert_text((55 + i * 150, 165), h)
+    for y in (150, 172, 194, 216):
+        p.draw_line((50, y), (500, y))
+    for x in (50, 200, 350, 500):
+        p.draw_line((x, 150), (x, 216))
+    p.insert_text((50, 250), "Observations")
+    p.draw_rect((50, 258, 500, 330))
+    for x, t in ((50, "Garantie"), (150, "Hors garantie")):
+        p.draw_rect((x, 350, x + 10, 360))
+        p.insert_text((x + 16, 359), t)
+    p.insert_text((50, 400), "Chapitre 1 ................................ 12")
+    p.insert_text((50, 440), "Téléphone (fixe) : ................................")
+    p.insert_text((50, 480), "Signature du client")
+    return d
+
+
+ATTENDU = ["Client", "Date", "Article", "Quantite", "Prix", "Article 2", "Quantite 2", "Prix 2", "Observations",
+           "Garantie", "Hors garantie", "Telephone", "Signature du client"]
+
+
+class Detection(unittest.TestCase):
+    def names(self, d):
+        f = [autofields.detect(p) for p in d]
+        autofields.name_all(f)
+        return f, [x.name for fs in f for x in fs if x.on]
+
+    def test_formulaire_dessine(self):
+        d = bon()
+        f, names = self.names(d)
+        self.assertEqual(names, ATTENDU)
+        self.assertEqual(sum(autofields.create(d, f).values()), len(ATTENDU))
+        d = pymupdf.open("pdf", d.tobytes())
+        page = d[0]
+        ws = {w.field_name: w for w in page.widgets()}
+        self.assertEqual(sorted(ws), sorted(ATTENDU))
+        self.assertEqual(ws["Telephone"].field_label, "Téléphone")
+        self.assertEqual(ws["Garantie"].field_type, pymupdf.PDF_WIDGET_TYPE_CHECKBOX)
+        # relancer la détection ne crée pas de doublons
+        self.assertEqual(self.names(d)[1], [])
+
+    def test_page_tournee(self):
+        src, d = bon(), pymupdf.open()
+        p = d.new_page(width=842, height=595)
+        p.show_pdf_page(p.rect, src, 0, rotate=90)
+        p.set_rotation(90)
+        before = p.get_pixmap(dpi=40).samples
+        f, names = self.names(d)
+        self.assertEqual(names, ATTENDU)
+        autofields.create(d, f)
+        page = d[0]
+        w = next(w for w in page.widgets() if w.field_name == "Client")
+        self.assertLess(max(abs(a - b) for a, b in zip(w.rect, f[0][0].rect)), 1)
+        # l'aspect de la page n'a pas changé (hors champs) et la saisie est à l'horizontale
+        w.field_value = "Exemple"
+        w.update()
+        self.assertEqual(len(before), len(page.get_pixmap(dpi=40).samples))
+        words = pymupdf.open("pdf", d.convert_to_pdf())[0].get_text("words")
+        box = [pymupdf.Rect(b[:4]) for b in words if b[4] == "Exemple"]
+        self.assertTrue(box and box[0].width > box[0].height)
+
+    def test_scan(self):
+        d = pymupdf.open()
+        p = d.new_page()
+        p.insert_image(p.rect, stream=bon()[0].get_pixmap(dpi=200, colorspace=pymupdf.csGRAY).tobytes("jpg"))
+        f, names = self.names(d)
+        ref = self.names(bon())[0][0]
+        for r in ref:
+            self.assertTrue(any(x.kind == r.kind and (x.rect & r.rect).get_area() > 0.6 * r.rect.get_area()
+                                for x in f[0]), r.name)
+        self.assertIn("Client", names)
+
+    def test_texte_simple(self):
+        self.assertEqual(self.names(pymupdf.open(make("rien.pdf")))[1], [])
+
+
 class Fenetre(unittest.TestCase):
     def setUp(self):
         self.win = M.MainWindow()
@@ -221,6 +307,29 @@ class Fenetre(unittest.TestCase):
         self.assertEqual(len(seen), 1)
         self.assertFalse(e.isAccepted())
         self.assertEqual(self.value(v), "SAISIE")
+
+    def test_detecter_les_champs(self):
+        bon().save(tmp("bon.pdf"))
+        v = self.open(tmp("bon.pdf"))
+        old = M.FieldsPreview.exec
+
+        def choose(d):
+            self.assertTrue(d.view.grab().width() > 100)
+            d.found[0][0].on = False
+            d.refresh()
+            return True
+        M.FieldsPreview.exec = choose
+        try:
+            self.win.detect_fields()
+        finally:
+            M.FieldsPreview.exec = old
+        self.assertEqual(len(v.page_fields(0)), len(ATTENDU) - 1)
+        self.type(v, "12/05/2026")
+        v.cancel_inline(commit=True)
+        self.assertEqual(self.value(v), "12/05/2026")
+        self.win.undo()
+        self.win.undo()
+        self.assertEqual(len(v.page_fields(0)), 0)
 
     def test_ouvre_pdf_avec_mot_de_passe(self):
         p = make("mdp.pdf", encryption=AES, user_pw="u", owner_pw="o")

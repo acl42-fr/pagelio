@@ -16,6 +16,9 @@ Pense à <b>enregistrer</b> (Ctrl+S) : un point ● devant le nom de l'onglet si
 <b>Entrée</b> valide. Les cases se cochent d'un clic.</p>
 <p><b>Formulaire papier scanné</b> (pas de zones) : onglet <i>Remplir et signer</i> &gt; <b>Ajouter du texte</b>,
 puis clique à l'endroit voulu. <b>Coche</b>, <b>Croix</b> et <b>Date</b> se posent d'un clic.</p>
+<p><b>Détecter les champs</b> transforme un PDF sans zones (même scanné) en vrai formulaire : l'aperçu montre
+les zones trouvées, clique pour en ajouter ou en enlever, puis valide. Pour en ajouter une à la main, trace-la avec
+<b>Champ texte</b> ou <b>Champ case</b>.</p>
 <p>Un texte ajouté se <b>déplace</b> avec l'outil <i>Sélection</i> (glisser), se <b>modifie</b> par double-clic
 et se <b>supprime</b> avec Suppr.</p>"""),
     ("Signer", """

@@ -17,12 +17,12 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QTabWidget, QToolBar, 
                                QStyleFactory)
 from PySide6.QtPrintSupport import QPrinter, QPrintDialog
 
-from . import ops, single, theme, updater, wininteg
+from . import autofields, ops, single, theme, updater, wininteg
 from . import icons as icons_mod
 from .core import PdfDoc, APP_NAME, APP_VERSION, parse_ranges, hex_to_rgb
 from .dialogs import (ColorButton, AnnotDialog, SignatureDialog, WatermarkDialog, HeaderFooterDialog,
                       SplitDialog, CompressDialog, SecurityDialog, MetadataDialog, ImagesDialog,
-                      BlankPageDialog, OcrDialog, ToPdfDialog, MergeDialog)
+                      BlankPageDialog, FieldsPreview, OcrDialog, ToPdfDialog, MergeDialog)
 from .icons import icon, app_icon
 from .tools import (HandTool, SelectTool, TextSelectTool, MarkupTool, ShapeTool, InkTool, AddTextTool,
                     EditTextTool, NoteTool, SymbolTool, StampTool, ImageTool, SignatureTool,
@@ -712,6 +712,8 @@ class MainWindow(QMainWindow):
         T("dot", "Point", "checkbox", lambda: SymbolTool(self, "dot"))
         T("date", "Date", "date", lambda: SymbolTool(self, "date"))
         A("sign", "Signer", "signature", self.sign, "Ctrl+Shift+G")
+        A("f_auto", "Détecter\nles champs", "field", self.detect_fields,
+          tip="Transformer un PDF sans champs en formulaire à remplir")
         T("f_text", "Champ\ntexte", "field", lambda: FieldCreateTool(self, "text"))
         T("f_check", "Champ\ncase", "checkbox", lambda: FieldCreateTool(self, "check"))
         T("f_combo", "Champ\nliste", "numbers", lambda: FieldCreateTool(self, "combo"))
@@ -724,7 +726,7 @@ class MainWindow(QMainWindow):
         tb.addSeparator()
         tb.addAction(self.acts["sign"])
         tb.addSeparator()
-        for k in ("f_text", "f_check", "f_combo", "f_sig", "resetform", "flattenform"):
+        for k in ("f_auto", "f_text", "f_check", "f_combo", "f_sig", "resetform", "flattenform"):
             tb.addAction(self.acts[k])
 
         # Pages
@@ -1824,6 +1826,39 @@ class MainWindow(QMainWindow):
         v.pdf.snapshot()
         v.pdf.doc.bake(annots=True, widgets=True)
         self.after_edit(v, None)
+
+    def detect_fields(self):
+        v = self.need_doc()
+        if not v:
+            return
+        data = v.pdf.plain_bytes()
+
+        def job(prog):
+            doc = pymupdf.open("pdf", data)
+            out = []
+            for i in range(doc.page_count):
+                if prog(i, doc.page_count, f"page {i + 1}/{doc.page_count}") is False:
+                    raise ops.Cancelled()
+                out.append(autofields.detect(doc[i]))
+            autofields.name_all(out, {(w.field_name or "").split(".")[0] for p in doc for w in p.widgets()})
+            return out
+        found = self.run_task("Recherche des zones à remplir…", job)
+        if found is None:
+            return
+        if not any(found):
+            QMessageBox.information(self, APP_NAME, "Aucune zone à remplir trouvée (pointillés, lignes, cases ou "
+                                    "cellules vides).\n\nTu peux tracer les champs à la main avec « Champ texte » "
+                                    "et « Champ case ».")
+            return
+        d = FieldsPreview(self, v.pdf.doc, found, v.current_page())
+        if not d.exec():
+            return
+        v.pdf.snapshot()
+        done = autofields.create(v.pdf.doc, found)
+        self.after_edit(v, None)
+        self.set_tool("fill")
+        self.status(f"{sum(done.values())} champ(s) créé(s). Clique dans une zone pour la remplir, "
+                    "Ctrl+Z pour tout annuler.", 15000)
 
     def reset_form(self):
         v = self.need_doc()

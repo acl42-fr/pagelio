@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, Q
                                QDoubleSpinBox, QComboBox, QCheckBox, QPushButton, QDialogButtonBox,
                                QColorDialog, QPlainTextEdit, QLabel, QWidget, QListWidget,
                                QListWidgetItem, QFileDialog, QTabWidget, QMessageBox, QRadioButton,
-                               QButtonGroup, QGroupBox, QSlider)
+                               QButtonGroup, QGroupBox, QSlider, QScrollArea)
 
 from .core import data_dir
 from .tools import qimage_png
@@ -641,6 +641,120 @@ class SplitDialog(Form):
         self.line("ranges", "Plages :", "", placeholder="ex. 1-3, 4-7, 8-")
         self.folder("folder", "Dossier :", folder)
         self.buttons("Fractionner")
+
+
+class _FieldsPage(QWidget):
+    """Page avec les zones trouvées par-dessus ; un clic coche ou décoche une zone."""
+    toggled = Signal()
+
+    def __init__(self):
+        super().__init__()
+        self.setMouseTracking(True)
+        self.img, self.found, self.z = None, [], 1.0
+
+    def show_page(self, page, found, width):
+        import pymupdf
+        self.z = width / page.rect.width
+        k = self.devicePixelRatioF()
+        pix = page.get_pixmap(matrix=pymupdf.Matrix(self.z * k, self.z * k), alpha=False)
+        self.img = QImage(pix.samples, pix.width, pix.height, pix.stride, QImage.Format_RGB888).copy()
+        self.found = found
+        self.setFixedSize(int(width), int(page.rect.height * self.z))
+        self.update()
+
+    def _box(self, f):
+        r = f.rect
+        return QRectF(r.x0 * self.z, r.y0 * self.z, r.width * self.z, r.height * self.z)
+
+    def _at(self, pos):
+        hits = [f for f in self.found if self._box(f).adjusted(-2, -2, 2, 2).contains(pos)]
+        return min(hits, key=lambda f: f.rect.get_area()) if hits else None
+
+    def paintEvent(self, ev):
+        p = QPainter(self)
+        if self.img is not None:
+            p.drawImage(QRectF(self.rect()), self.img)
+        for f in self.found:
+            c = QColor("#1b8f3a") if f.on else QColor("#8a8a8a")
+            p.setPen(QPen(c, 1.5, Qt.SolidLine if f.on else Qt.DashLine))
+            c.setAlpha(70 if f.on else 15)
+            p.setBrush(c)
+            p.drawRect(self._box(f))
+
+    def mousePressEvent(self, ev):
+        f = self._at(ev.position())
+        if f and ev.button() == Qt.LeftButton:
+            f.on = not f.on
+            self.update()
+            self.toggled.emit()
+
+    def mouseMoveEvent(self, ev):
+        f = self._at(ev.position())
+        self.setCursor(Qt.PointingHandCursor if f else Qt.ArrowCursor)
+        self.setToolTip(f.label if f else "")
+
+
+class FieldsPreview(QDialog):
+    """Aperçu des champs détectés avant leur création."""
+
+    def __init__(self, parent, doc, found, page=0):
+        super().__init__(parent)
+        self.setWindowTitle("Champs détectés")
+        self.doc, self.found = doc, found
+        lay = QVBoxLayout(self)
+        info = QLabel("En <b>vert</b> : les champs qui seront créés. En <b>gris</b> : les propositions incertaines. "
+                      "Clique sur une zone pour l'ajouter ou l'enlever.")
+        info.setWordWrap(True)
+        lay.addWidget(info)
+        self.view = _FieldsPage()
+        self.view.toggled.connect(self.refresh)
+        area = QScrollArea()
+        area.setAlignment(Qt.AlignHCenter)
+        area.setWidget(self.view)
+        lay.addWidget(area, 1)
+        row = QHBoxLayout()
+        self.prev = QPushButton("◀ Page précédente", clicked=lambda: self.go(self.page - 1))
+        self.next = QPushButton("Page suivante ▶", clicked=lambda: self.go(self.page + 1))
+        self.where = QLabel()
+        row.addWidget(self.prev)
+        row.addWidget(self.where)
+        row.addWidget(self.next)
+        row.addStretch()
+        row.addWidget(QPushButton("Tout cocher (page)", clicked=lambda: self.set_all(True)))
+        row.addWidget(QPushButton("Tout décocher (page)", clicked=lambda: self.set_all(False)))
+        lay.addLayout(row)
+        bb = QDialogButtonBox()
+        self.ok = bb.addButton("Créer les champs", QDialogButtonBox.AcceptRole)
+        bb.addButton("Annuler", QDialogButtonBox.RejectRole)
+        bb.accepted.connect(self.accept)
+        bb.rejected.connect(self.reject)
+        lay.addWidget(bb)
+        for b in self.findChildren(QPushButton):
+            b.setAutoDefault(False)
+        scr = self.screen().availableGeometry()
+        self.resize(min(980, scr.width() - 60), min(1000, scr.height() - 80))
+        # ouvrir sur la page affichée, ou sur la première où il y a quelque chose
+        self.go(page if found[page] else next(i for i, f in enumerate(found) if f))
+
+    def go(self, i):
+        self.page = max(0, min(i, self.doc.page_count - 1))
+        self.view.show_page(self.doc[self.page], self.found[self.page], self.width() - 70)
+        self.refresh()
+
+    def set_all(self, on):
+        for f in self.found[self.page]:
+            f.on = on
+        self.view.update()
+        self.refresh()
+
+    def refresh(self):
+        here = self.found[self.page]
+        total = sum(f.on for fs in self.found for f in fs)
+        self.where.setText(f"Page {self.page + 1} / {self.doc.page_count} : {sum(f.on for f in here)} champ(s)")
+        self.prev.setEnabled(self.page > 0)
+        self.next.setEnabled(self.page < self.doc.page_count - 1)
+        self.ok.setText(f"Créer {total} champ(s)")
+        self.ok.setEnabled(total > 0)
 
 
 class CompressDialog(Form):

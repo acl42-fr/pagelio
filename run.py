@@ -13,7 +13,7 @@ def selftest(src, outdir):
     import os
     import traceback
     import pymupdf
-    from app import ops
+    from app import autofields, ops
     os.makedirs(outdir, exist_ok=True)
     log = open(os.path.join(outdir, "selftest.log"), "w", encoding="utf-8")
     data = open(src, "rb").read()
@@ -23,6 +23,7 @@ def selftest(src, outdir):
         "pptx": lambda: ops.to_pptx(pymupdf.open("pdf", data), os.path.join(outdir, "t.pptx")),
         "md": lambda: ops.to_markdown(pymupdf.open("pdf", data), os.path.join(outdir, "t.md")),
         "ocr": lambda: ops.ocr(pymupdf.open("pdf", data).convert_to_pdf(), [0], "fra", 200, False)[1],
+        "champs": lambda: len(autofields.detect(pymupdf.open("pdf", data)[0])),
         "office": lambda: ops.file_to_pdf(os.path.join(outdir, "t.docx")).page_count,
     }
     for k, fn in tests.items():
