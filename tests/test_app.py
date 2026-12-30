@@ -10,6 +10,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, ROOT)
 TMP = tempfile.TemporaryDirectory(prefix="pdfstudio-tests-", ignore_cleanup_errors=True)
 os.environ["QT_QPA_PLATFORM"] = "offscreen"
+os.environ.setdefault("PDFSTUDIO_LANG", "fr")
 os.environ["APPDATA"] = TMP.name   # signatures et réglages séparés de ceux de l'utilisateur
 
 import pymupdf  # noqa: E402
@@ -18,7 +19,7 @@ from PySide6.QtCore import QSettings  # noqa: E402
 from PySide6.QtGui import QCloseEvent  # noqa: E402
 from PySide6.QtTest import QTest  # noqa: E402
 from PySide6.QtWidgets import QApplication, QMessageBox  # noqa: E402
-from app import autofields, core, main as M, ops, single  # noqa: E402
+from app import autofields, core, dialogs, main as M, ops, single  # noqa: E402
 
 M.QSettings = lambda *a: QSettings(os.path.join(TMP.name, "t.ini"), QSettings.IniFormat)
 app = QApplication.instance() or QApplication([])
@@ -314,7 +315,7 @@ class Fenetre(unittest.TestCase):
         for zd in ("Largeur", "Page entière", "100 %"):
             for wait in (0, 150):   # 0 : double-clic dans Windows, fenêtre pas encore à sa taille
                 win = M.MainWindow()
-                win.zoom_default.setCurrentText(zd)
+                win.zoom_default.setCurrentIndex(win.zoom_default.findData(zd))
                 win.show()
                 if wait:
                     QTest.qWait(wait)
@@ -329,7 +330,7 @@ class Fenetre(unittest.TestCase):
                 QTest.qWait(100)
                 self.assertEqual(v.current_page(), 1)
                 win.close()
-        self.win.zoom_default.setCurrentText("Largeur")
+        self.win.zoom_default.setCurrentIndex(self.win.zoom_default.findData("Largeur"))
         self.assertEqual(zooms["100 %"], {1.0})
         self.assertTrue(all(len(z) == 1 for z in zooms.values()), zooms)
         self.assertLess(max(zooms["Page entière"]), min(zooms["Largeur"]))
@@ -440,6 +441,29 @@ class InstanceUnique(unittest.TestCase):
         inst = single.Instance(name)
         self.assertTrue(inst.acquire([]))
         self.assertEqual(self.wait(self.child(name, "a.pdf")), 10)
+
+
+class Langues(unittest.TestCase):
+    def test_traductions_completes(self):
+        import tools_langues
+        self.assertEqual(tools_langues.check(), [])
+
+    def test_choix_gardes_en_francais(self):
+        """La valeur d'une liste reste la même quelle que soit la langue affichée."""
+        from app import i18n
+        ancien = i18n._TEXTS
+        try:
+            for code in i18n.LANGS:
+                i18n._TEXTS = i18n.load(code)
+                f = dialogs.Form(None, "x")
+                c = f.combo("p", "p", ["Toutes", "Page courante", "Pages choisies"], "Page courante")
+                self.assertEqual(f.v("p"), "Page courante")
+                c.setCurrentIndex(2)
+                self.assertEqual(f.v("p"), "Pages choisies")
+                self.assertEqual(c.currentText(), i18n.L("Pages choisies"))
+                self.assertNotIn("#", i18n.L("Annuler##défaire"))
+        finally:
+            i18n._TEXTS = ancien
 
 
 if __name__ == "__main__":

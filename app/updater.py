@@ -8,6 +8,7 @@ import urllib.request
 import zipfile
 
 from .core import APP_VERSION
+from .i18n import L
 
 DEFAULT_REPO = "acl42-fr/pdf-studio"
 UA = {"User-Agent": "PDFStudio-updater", "Accept": "application/vnd.github+json"}
@@ -62,7 +63,7 @@ def download(url, progress=None):
 def install(zip_path, progress=None):
     """Décompresse puis lance un script qui remplace le dossier de l'application après sa fermeture."""
     if not getattr(sys, "frozen", False):
-        raise RuntimeError("La mise à jour automatique ne fonctionne que depuis l'exe.")
+        raise RuntimeError(L("La mise à jour automatique ne fonctionne que depuis l'exe."))
     exe = sys.executable
     dst = os.path.dirname(exe)
     if zip_path.lower().endswith(".exe"):
@@ -73,7 +74,7 @@ def install(zip_path, progress=None):
         return True
     work = tempfile.mkdtemp(prefix="pdfstudio_maj_")
     if progress:
-        progress(0, 1, "Décompression…")
+        progress(0, 1, L("Décompression…"))
     with zipfile.ZipFile(zip_path) as z:
         z.extractall(work)
     src = None
@@ -82,10 +83,10 @@ def install(zip_path, progress=None):
             src = root
             break
     if not src:
-        raise RuntimeError("Archive de mise à jour invalide (exe introuvable).")
+        raise RuntimeError(L("Archive de mise à jour invalide (exe introuvable)."))
     # on ne remplace que l'exe et _internal : les autres fichiers du dossier ne sont jamais touchés
     if not os.path.isdir(os.path.join(dst, "_internal")):
-        raise RuntimeError("Installation inattendue (_internal introuvable) : mise à jour annulée.")
+        raise RuntimeError(L("Installation inattendue (_internal introuvable) : mise à jour annulée."))
     name = os.path.basename(exe)
     bat = os.path.join(work, "maj.bat")
     with open(bat, "w", encoding="mbcs") as f:

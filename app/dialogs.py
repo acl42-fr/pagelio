@@ -12,6 +12,7 @@ from PySide6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QFormLayout, Q
                                QButtonGroup, QGroupBox, QSlider, QScrollArea)
 
 from .core import data_dir
+from .i18n import L, LANG
 from .tools import qimage_png
 
 
@@ -38,14 +39,14 @@ class ColorButton(QPushButton):
         if self.allow_none:
             from PySide6.QtWidgets import QMenu
             m = QMenu(self)
-            m.addAction("Aucune", lambda: (self.set_color(None), self.changed.emit("")))
-            m.addAction("Choisir une couleur…", self._dialog)
+            m.addAction(L("Aucune"), lambda: (self.set_color(None), self.changed.emit("")))
+            m.addAction(L("Choisir une couleur…"), self._dialog)
             m.exec(self.mapToGlobal(self.rect().bottomLeft()))
         else:
             self._dialog()
 
     def _dialog(self):
-        c = QColorDialog.getColor(QColor(self.color or "#ffffff"), self, "Couleur")
+        c = QColorDialog.getColor(QColor(self.color or "#ffffff"), self, L("Couleur"))
         if c.isValid():
             self.set_color(c.name())
             self.changed.emit(c.name())
@@ -101,9 +102,11 @@ class Form(QDialog):
     def combo(self, key, label, items, current=None, editable=False):
         c = QComboBox()
         c.setEditable(editable)
-        c.addItems(items)
+        for i in items:
+            c.addItem(L(i), i)     # affichage traduit, valeur en français
         if current is not None:
-            c.setCurrentText(current)
+            k = c.findData(current)
+            c.setCurrentIndex(k) if k >= 0 else c.setCurrentText(current)
         self.form.addRow(label, c)
         self.w[key] = c
         return c
@@ -136,7 +139,7 @@ class Form(QDialog):
     def buttons(self, ok="OK"):
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
         bb.button(QDialogButtonBox.Ok).setText(ok)
-        bb.button(QDialogButtonBox.Cancel).setText("Annuler")
+        bb.button(QDialogButtonBox.Cancel).setText(L("Annuler"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         self.lay.addWidget(bb)
@@ -150,7 +153,8 @@ class Form(QDialog):
         if isinstance(w, (QSpinBox, QDoubleSpinBox)):
             return w.value()
         if isinstance(w, QComboBox):
-            return w.currentText()
+            d = w.currentData()
+            return d if d is not None and w.currentText() == L(d) else w.currentText()
         if isinstance(w, QCheckBox):
             return w.isChecked()
         if isinstance(w, ColorButton):
@@ -162,10 +166,10 @@ class Form(QDialog):
 class TextDialog(Form):
     def __init__(self, parent, title, text="", font="Helvetica", size=12, color="#000000"):
         super().__init__(parent, title)
-        self.text("text", "Texte :", text)
-        self.combo("font", "Police :", ["Helvetica", "Times", "Courier"], font)
-        self.spin("size", "Taille :", size, 4, 144, 1, 1)
-        self.color("color", "Couleur :", color)
+        self.text("text", L("Texte :"), text)
+        self.combo("font", L("Police :"), ["Helvetica", "Times", "Courier"], font)
+        self.spin("size", L("Taille :"), size, 4, 144, 1, 1)
+        self.color("color", L("Couleur :"), color)
         self.buttons()
         self.w["text"].setFocus()
 
@@ -180,29 +184,30 @@ class EditLineDialog(Form):
              ("Courier gras", "cobo")]
 
     def __init__(self, parent, text, orig_font, size, color, fname, orig_file=None):
-        super().__init__(parent, "Modifier le texte", 620)
+        super().__init__(parent, L("Modifier le texte"), 620)
         self.fonts = list(self.FONTS)
         clean = orig_font.split("+", 1)[-1]
         if orig_file:
-            self.fonts.insert(0, (f"Police d'origine ({clean})", "orig"))
-            self.note("Le texte est réécrit avec la police d'origine, trouvée sur ce PC.")
+            self.fonts.insert(0, (L("Police d'origine ({0})", clean), "orig"))
+            self.note(L("Le texte est réécrit avec la police d'origine, trouvée sur ce PC."))
         else:
-            self.note(f"Police d'origine : {clean}, absente de ce PC : le texte est réécrit avec la "
-                      "police standard la plus proche.")
+            self.note(L("Police d'origine : {0}, absente de ce PC : le texte est réécrit avec la police standard "
+                        "la plus proche.",
+                        clean))
         ed = QPlainTextEdit(text)
         ed.setMinimumWidth(520)
         n = max(2, min(14, len(text) // 70 + text.count("\n") + 2))
         ed.setFixedHeight(ed.fontMetrics().lineSpacing() * n + 14)
         self.w["text"] = ed
-        self.form.addRow("Texte :", ed)
-        self.note("Le texte revient à la ligne tout seul dans la largeur d'origine. "
-                  "Entrée = nouveau paragraphe.")
+        self.form.addRow(L("Texte :"), ed)
+        self.note(L("Le texte revient à la ligne tout seul dans la largeur d'origine. "
+                  "Entrée = nouveau paragraphe."))
         names = [n for n, _ in self.fonts]
         cur = names[0] if orig_file else next((n for n, c in self.fonts if c == fname), "Helvetica")
-        self.combo("font", "Police :", names, cur)
-        self.spin("size", "Taille :", size, 3, 200, 0.5, 1)
-        self.color("color", "Couleur :", color)
-        self.buttons("Remplacer")
+        self.combo("font", L("Police :"), names, cur)
+        self.spin("size", L("Taille :"), size, 3, 200, 0.5, 1)
+        self.color("color", L("Couleur :"), color)
+        self.buttons(L("Remplacer"))
         self._orig = (cur, size, color)
 
     def unchanged(self):
@@ -217,13 +222,13 @@ class AnnotDialog(Form):
     def __init__(self, parent, annot):
         import pymupdf
         from .core import rgb_to_hex
-        super().__init__(parent, "Propriétés de l'annotation")
+        super().__init__(parent, L("Propriétés de l'annotation"))
         self.annot = annot
         t = annot.type[0]
         self.is_free = t == pymupdf.PDF_ANNOT_FREE_TEXT
         cols = annot.colors or {}
         info = annot.info
-        self.text("content", "Texte / commentaire :", info.get("content", ""))
+        self.text("content", L("Texte / commentaire :"), info.get("content", ""))
         if self.is_free:
             size, color = 12.0, "#000000"
             try:
@@ -237,18 +242,18 @@ class AnnotDialog(Form):
                     color = rgb_to_hex([float(x) for x in m.groups()])
             except Exception:
                 pass
-            self.spin("size", "Taille du texte :", size, 4, 144, 1, 1)
-            self.color("color", "Couleur du texte :", color)
+            self.spin("size", L("Taille du texte :"), size, 4, 144, 1, 1)
+            self.color("color", L("Couleur du texte :"), color)
         else:
-            self.color("color", "Couleur du trait :", rgb_to_hex(cols.get("stroke")) if cols.get("stroke") else "#000000")
+            self.color("color", L("Couleur du trait :"), rgb_to_hex(cols.get("stroke")) if cols.get("stroke") else "#000000")
             if t in (pymupdf.PDF_ANNOT_SQUARE, pymupdf.PDF_ANNOT_CIRCLE):
                 f = cols.get("fill")
-                self.color("fill", "Remplissage :", rgb_to_hex(f) if f else None, allow_none=True)
+                self.color("fill", L("Remplissage :"), rgb_to_hex(f) if f else None, allow_none=True)
             if annot.border and "width" in annot.border and t not in (
                     pymupdf.PDF_ANNOT_HIGHLIGHT, pymupdf.PDF_ANNOT_TEXT):
-                self.spin("width", "Épaisseur :", max(0.0, annot.border.get("width") or 1), 0, 20, 0.5, 1)
-        self.spin("opacity", "Opacité (%) :", int(round((annot.opacity if annot.opacity >= 0 else 1) * 100)), 5, 100)
-        self.line("author", "Auteur :", info.get("title", ""))
+                self.spin("width", L("Épaisseur :"), max(0.0, annot.border.get("width") or 1), 0, 20, 0.5, 1)
+        self.spin("opacity", L("Opacité (%) :"), int(round((annot.opacity if annot.opacity >= 0 else 1) * 100)), 5, 100)
+        self.line("author", L("Auteur :"), info.get("title", ""))
         self.buttons()
 
     def apply(self):
@@ -369,7 +374,7 @@ class SignaturePad(QWidget):
         y = int(self.height() * 0.75)
         p.drawLine(20, y, self.width_px() - 20, y)
         p.setPen(QColor("#aaa"))
-        p.drawText(24, y + 18, "Signe au-dessus de la ligne")
+        p.drawText(24, y + 18, L("Signe au-dessus de la ligne"))
         self._paint(p)
         p.end()
 
@@ -397,11 +402,11 @@ class SignatureDialog(QDialog):
 
     def __init__(self, parent, initials=False):
         super().__init__(parent)
-        self.setWindowTitle("Signatures et initiales")
+        self.setWindowTitle(L("Signatures et initiales"))
         self.resize(720, 520)
         self.chosen = None
         lay = QVBoxLayout(self)
-        lay.addWidget(QLabel("<b>Mes signatures enregistrées</b> (double-clic pour signer)"))
+        lay.addWidget(QLabel(L("<b>Mes signatures enregistrées</b> (double-clic pour signer)")))
         self.list = QListWidget()
         self.list.setViewMode(QListWidget.IconMode)
         self.list.setIconSize(QSize(200, 80))
@@ -411,13 +416,13 @@ class SignatureDialog(QDialog):
         self.list.itemDoubleClicked.connect(self.use)
         lay.addWidget(self.list)
         hb = QHBoxLayout()
-        bdel = QPushButton("Supprimer la sélection")
+        bdel = QPushButton(L("Supprimer la sélection"))
         bdel.clicked.connect(self.delete)
         hb.addStretch()
         hb.addWidget(bdel)
         lay.addLayout(hb)
 
-        lay.addWidget(QLabel("<b>Créer une nouvelle signature</b>"))
+        lay.addWidget(QLabel(L("<b>Créer une nouvelle signature</b>")))
         self.tabs = QTabWidget()
         lay.addWidget(self.tabs)
 
@@ -434,22 +439,22 @@ class SignatureDialog(QDialog):
         self.pwidth.setValue(3)
         self.pwidth.setFixedWidth(120)
         self.pwidth.valueChanged.connect(lambda v: (setattr(self.pad, "width", float(v)), self.pad.update()))
-        bclr = QPushButton("Effacer")
+        bclr = QPushButton(L("Effacer"))
         bclr.clicked.connect(self.pad.clear)
-        h1.addWidget(QLabel("Couleur"))
+        h1.addWidget(QLabel(L("Couleur")))
         h1.addWidget(self.pcolor)
-        h1.addWidget(QLabel("Épaisseur"))
+        h1.addWidget(QLabel(L("Épaisseur")))
         h1.addWidget(self.pwidth)
         h1.addStretch()
         h1.addWidget(bclr)
         v1.addLayout(h1)
-        self.tabs.addTab(w1, "Dessiner")
+        self.tabs.addTab(w1, L("Dessiner"))
 
         # taper
         w2 = QWidget()
         v2 = QVBoxLayout(w2)
         self.name = QLineEdit()
-        self.name.setPlaceholderText("Ton nom (ex. Cédric Legat)")
+        self.name.setPlaceholderText(L("Ton nom (ex. Cédric Legat)"))
         v2.addWidget(self.name)
         fams = set(QFontDatabase.families())
         self.fonts = QListWidget()
@@ -463,25 +468,25 @@ class SignatureDialog(QDialog):
         v2.addWidget(self.fonts)
         h2 = QHBoxLayout()
         self.tcolor = ColorButton("#0d2a8a")
-        h2.addWidget(QLabel("Couleur"))
+        h2.addWidget(QLabel(L("Couleur")))
         h2.addWidget(self.tcolor)
         h2.addStretch()
         v2.addLayout(h2)
-        self.tabs.addTab(w2, "Taper")
+        self.tabs.addTab(w2, L("Taper"))
 
         # importer
         w3 = QWidget()
         v3 = QVBoxLayout(w3)
-        v3.addWidget(QLabel("Importe une photo ou un scan de ta signature sur fond blanc.\n"
-                            "Le fond est rendu transparent automatiquement."))
-        bimp = QPushButton("Choisir une image…")
+        v3.addWidget(QLabel(L("Importe une photo ou un scan de ta signature sur fond blanc.\n"
+                            "Le fond est rendu transparent automatiquement.")))
+        bimp = QPushButton(L("Choisir une image…"))
         bimp.clicked.connect(self.import_image)
         v3.addWidget(bimp)
         self.thr = QSlider(Qt.Horizontal)
         self.thr.setRange(120, 245)
         self.thr.setValue(200)
         self.thr.valueChanged.connect(self._reprocess)
-        v3.addWidget(QLabel("Seuil de suppression du fond :"))
+        v3.addWidget(QLabel(L("Seuil de suppression du fond :")))
         v3.addWidget(self.thr)
         self.imp_prev = QLabel()
         self.imp_prev.setAlignment(Qt.AlignCenter)
@@ -492,17 +497,17 @@ class SignatureDialog(QDialog):
         v3.addStretch()
         self._imp_src = None
         self._imp_img = None
-        self.tabs.addTab(w3, "Importer une image")
+        self.tabs.addTab(w3, L("Importer une image"))
 
         hb2 = QHBoxLayout()
-        self.save_cb = QCheckBox("Enregistrer pour la prochaine fois")
+        self.save_cb = QCheckBox(L("Enregistrer pour la prochaine fois"))
         self.save_cb.setChecked(True)
         hb2.addWidget(self.save_cb)
         hb2.addStretch()
-        bnew = QPushButton("Utiliser la nouvelle signature")
+        bnew = QPushButton(L("Utiliser la nouvelle signature"))
         bnew.setDefault(True)
         bnew.clicked.connect(self.create)
-        bc = QPushButton("Fermer")
+        bc = QPushButton(L("Fermer"))
         bc.clicked.connect(self.reject)
         hb2.addWidget(bnew)
         hb2.addWidget(bc)
@@ -527,7 +532,7 @@ class SignatureDialog(QDialog):
 
     def delete(self):
         it = self.list.currentItem()
-        if it and QMessageBox.question(self, "Supprimer", "Supprimer cette signature ?") == QMessageBox.Yes:
+        if it and QMessageBox.question(self, L("Supprimer"), L("Supprimer cette signature ?")) == QMessageBox.Yes:
             os.remove(it.data(Qt.UserRole))
             self.load()
 
@@ -540,8 +545,8 @@ class SignatureDialog(QDialog):
         self.accept()
 
     def import_image(self):
-        fn, _ = QFileDialog.getOpenFileName(self, "Image de signature", os.path.expanduser("~"),
-                                            "Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)")
+        fn, _ = QFileDialog.getOpenFileName(self, L("Image de signature"), os.path.expanduser("~"),
+                                            L("Images (*.png *.jpg *.jpeg *.bmp *.gif *.webp)"))
         if not fn:
             return
         self._imp_src = QImage(fn)
@@ -589,7 +594,7 @@ class SignatureDialog(QDialog):
         tab = self.tabs.currentIndex()
         img = [self.pad.image, self.typed_image, lambda: self._imp_img][tab]()
         if img is None or img.isNull():
-            QMessageBox.information(self, "Signature", "Crée d'abord une signature (dessin, texte ou image).")
+            QMessageBox.information(self, L("Signature"), L("Crée d'abord une signature (dessin, texte ou image)."))
             return
         png = qimage_png(img)
         if self.save_cb.isChecked():
@@ -603,44 +608,44 @@ class SignatureDialog(QDialog):
 # ------------------------------------------------------------------ pages / document
 class WatermarkDialog(Form):
     def __init__(self, parent, npages):
-        super().__init__(parent, "Filigrane")
-        self.line("text", "Texte :", "CONFIDENTIEL")
-        self.spin("size", "Taille :", 60, 8, 300)
-        self.color("color", "Couleur :", "#c62828")
-        self.spin("opacity", "Opacité (%) :", 20, 3, 100)
-        self.spin("angle", "Angle (°) :", 45, -180, 180)
-        self.line("pages", "Pages :", f"1-{npages}")
-        self.check("below", "Derrière le contenu", False)
-        self.buttons("Appliquer")
+        super().__init__(parent, L("Filigrane"))
+        self.line("text", L("Texte :"), L("CONFIDENTIEL"))
+        self.spin("size", L("Taille :"), 60, 8, 300)
+        self.color("color", L("Couleur :"), "#c62828")
+        self.spin("opacity", L("Opacité (%) :"), 20, 3, 100)
+        self.spin("angle", L("Angle (°) :"), 45, -180, 180)
+        self.line("pages", L("Pages :"), f"1-{npages}")
+        self.check("below", L("Derrière le contenu"), False)
+        self.buttons(L("Appliquer"))
 
 
 class HeaderFooterDialog(Form):
     POS = ["Bas centre", "Bas droite", "Bas gauche", "Haut centre", "Haut droite", "Haut gauche"]
 
     def __init__(self, parent, npages):
-        super().__init__(parent, "Numéros de page / en-tête / pied de page", 480)
-        self.note("Variables : {n} = numéro, {total} = nombre de pages, {date} = date du jour, "
-                  "{fichier} = nom du fichier.")
-        self.line("fmt", "Texte :", "Page {n} / {total}")
-        self.combo("pos", "Position :", self.POS)
-        self.spin("size", "Taille :", 10, 5, 48)
-        self.color("color", "Couleur :", "#333333")
-        self.combo("font", "Police :", ["Helvetica", "Times", "Courier"])
-        self.spin("start", "Premier numéro :", 1, 0, 99999)
-        self.spin("margin", "Marge (pt) :", 24, 4, 200)
-        self.line("pages", "Pages :", f"1-{npages}")
-        self.buttons("Appliquer")
+        super().__init__(parent, L("Numéros de page / en-tête / pied de page"), 480)
+        self.note(L("Variables : {n} = numéro, {total} = nombre de pages, {date} = date du jour, "
+                  "{fichier} = nom du fichier."))
+        self.line("fmt", L("Texte :"), L("Page {n} / {total}"))
+        self.combo("pos", L("Position :"), self.POS)
+        self.spin("size", L("Taille :"), 10, 5, 48)
+        self.color("color", L("Couleur :"), "#333333")
+        self.combo("font", L("Police :"), ["Helvetica", "Times", "Courier"])
+        self.spin("start", L("Premier numéro :"), 1, 0, 99999)
+        self.spin("margin", L("Marge (pt) :"), 24, 4, 200)
+        self.line("pages", L("Pages :"), f"1-{npages}")
+        self.buttons(L("Appliquer"))
 
 
 class SplitDialog(Form):
     def __init__(self, parent, npages, folder):
-        super().__init__(parent, "Fractionner le PDF", 480)
-        self.combo("mode", "Mode :", ["Une page par fichier", "Toutes les N pages",
+        super().__init__(parent, L("Fractionner le PDF"), 480)
+        self.combo("mode", L("Mode :"), ["Une page par fichier", "Toutes les N pages",
                                       "Selon des plages", "Selon les signets (niveau 1)"])
-        self.spin("n", "N pages :", 2, 1, max(1, npages))
-        self.line("ranges", "Plages :", "", placeholder="ex. 1-3, 4-7, 8-")
-        self.folder("folder", "Dossier :", folder)
-        self.buttons("Fractionner")
+        self.spin("n", L("N pages :"), 2, 1, max(1, npages))
+        self.line("ranges", L("Plages :"), "", placeholder="ex. 1-3, 4-7, 8-")
+        self.folder("folder", L("Dossier :"), folder)
+        self.buttons(L("Fractionner"))
 
 
 class _FieldsPage(QWidget):
@@ -699,11 +704,11 @@ class FieldsPreview(QDialog):
 
     def __init__(self, parent, doc, found, page=0):
         super().__init__(parent)
-        self.setWindowTitle("Champs détectés")
+        self.setWindowTitle(L("Champs détectés"))
         self.doc, self.found = doc, found
         lay = QVBoxLayout(self)
-        info = QLabel("En <b>vert</b> : les champs qui seront créés. En <b>gris</b> : les propositions incertaines. "
-                      "Clique sur une zone pour l'ajouter ou l'enlever.")
+        info = QLabel(L("En <b>vert</b> : les champs qui seront créés. En <b>gris</b> : les propositions incertaines. "
+                      "Clique sur une zone pour l'ajouter ou l'enlever."))
         info.setWordWrap(True)
         lay.addWidget(info)
         self.view = _FieldsPage()
@@ -713,19 +718,19 @@ class FieldsPreview(QDialog):
         area.setWidget(self.view)
         lay.addWidget(area, 1)
         row = QHBoxLayout()
-        self.prev = QPushButton("◀ Page précédente", clicked=lambda: self.go(self.page - 1))
-        self.next = QPushButton("Page suivante ▶", clicked=lambda: self.go(self.page + 1))
+        self.prev = QPushButton(L("◀ Page précédente"), clicked=lambda: self.go(self.page - 1))
+        self.next = QPushButton(L("Page suivante ▶"), clicked=lambda: self.go(self.page + 1))
         self.where = QLabel()
         row.addWidget(self.prev)
         row.addWidget(self.where)
         row.addWidget(self.next)
         row.addStretch()
-        row.addWidget(QPushButton("Tout cocher (page)", clicked=lambda: self.set_all(True)))
-        row.addWidget(QPushButton("Tout décocher (page)", clicked=lambda: self.set_all(False)))
+        row.addWidget(QPushButton(L("Tout cocher (page)"), clicked=lambda: self.set_all(True)))
+        row.addWidget(QPushButton(L("Tout décocher (page)"), clicked=lambda: self.set_all(False)))
         lay.addLayout(row)
         bb = QDialogButtonBox()
-        self.ok = bb.addButton("Créer les champs", QDialogButtonBox.AcceptRole)
-        bb.addButton("Annuler", QDialogButtonBox.RejectRole)
+        self.ok = bb.addButton(L("Créer les champs"), QDialogButtonBox.AcceptRole)
+        bb.addButton(L("Annuler"), QDialogButtonBox.RejectRole)
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
@@ -750,68 +755,68 @@ class FieldsPreview(QDialog):
     def refresh(self):
         here = self.found[self.page]
         total = sum(f.on for fs in self.found for f in fs)
-        self.where.setText(f"Page {self.page + 1} / {self.doc.page_count} : {sum(f.on for f in here)} champ(s)")
+        self.where.setText(L("Page {0} / {1} : {2} champ(s)", self.page + 1, self.doc.page_count, sum(f.on for f in here)))
         self.prev.setEnabled(self.page > 0)
         self.next.setEnabled(self.page < self.doc.page_count - 1)
-        self.ok.setText(f"Créer {total} champ(s)")
+        self.ok.setText(L("Créer {0} champ(s)", total))
         self.ok.setEnabled(total > 0)
 
 
 class CompressDialog(Form):
     def __init__(self, parent):
-        super().__init__(parent, "Réduire la taille du PDF")
-        self.combo("level", "Niveau :", ["Léger (images 200 dpi)", "Moyen (images 150 dpi)",
+        super().__init__(parent, L("Réduire la taille du PDF"))
+        self.combo("level", L("Niveau :"), ["Léger (images 200 dpi)", "Moyen (images 150 dpi)",
                                          "Fort (images 100 dpi)", "Maximal (images 72 dpi)"],
                    "Moyen (images 150 dpi)")
-        self.spin("quality", "Qualité JPEG :", 75, 20, 95)
-        self.check("meta", "Supprimer métadonnées XML, miniatures et fichiers joints", False)
-        self.buttons("Compresser")
+        self.spin("quality", L("Qualité JPEG :"), 75, 20, 95)
+        self.check("meta", L("Supprimer métadonnées XML, miniatures et fichiers joints"), False)
+        self.buttons(L("Compresser"))
 
 
 class SecurityDialog(Form):
     def __init__(self, parent):
-        super().__init__(parent, "Protéger le PDF", 480)
-        self.note("<b>Empêcher la modification</b> — le PDF s'ouvre librement, mais les droits ci-dessous "
-                  "ne peuvent être changés qu'avec ce mot de passe (chiffrement AES-256).")
-        self.line("owner", "Mot de passe de protection :", password=True)
-        self.line("owner2", "Confirmer :", password=True)
-        self.check("modify", "Autoriser la modification du contenu et des pages", False)
-        self.check("annot", "Autoriser les commentaires", False)
-        self.check("form", "Autoriser le remplissage des formulaires et la signature", True)
-        self.check("print", "Autoriser l'impression", True)
-        self.check("copy", "Autoriser la copie du texte", True)
-        self.note("<b>Mot de passe d'ouverture</b> (facultatif) — à laisser vide pour que tout le monde "
-                  "puisse lire le document.")
-        self.line("user", "Mot de passe d'ouverture :", password=True)
-        self.line("user2", "Confirmer :", password=True)
-        self.note("<i>Ces restrictions sont respectées par Acrobat, Edge, Chrome et la plupart des logiciels, "
-                  "mais certains outils peuvent les ignorer.</i>")
-        self.buttons("Protéger et enregistrer")
+        super().__init__(parent, L("Protéger le PDF"), 480)
+        self.note(L("<b>Empêcher la modification</b> — le PDF s'ouvre librement, mais les droits ci-dessous "
+                  "ne peuvent être changés qu'avec ce mot de passe (chiffrement AES-256)."))
+        self.line("owner", L("Mot de passe de protection :"), password=True)
+        self.line("owner2", L("Confirmer :"), password=True)
+        self.check("modify", L("Autoriser la modification du contenu et des pages"), False)
+        self.check("annot", L("Autoriser les commentaires"), False)
+        self.check("form", L("Autoriser le remplissage des formulaires et la signature"), True)
+        self.check("print", L("Autoriser l'impression"), True)
+        self.check("copy", L("Autoriser la copie du texte"), True)
+        self.note(L("<b>Mot de passe d'ouverture</b> (facultatif) — à laisser vide pour que tout le monde "
+                  "puisse lire le document."))
+        self.line("user", L("Mot de passe d'ouverture :"), password=True)
+        self.line("user2", L("Confirmer :"), password=True)
+        self.note(L("<i>Ces restrictions sont respectées par Acrobat, Edge, Chrome et la plupart des logiciels, "
+                  "mais certains outils peuvent les ignorer.</i>"))
+        self.buttons(L("Protéger et enregistrer"))
 
     def accept(self):
         if not self.v("owner"):
-            QMessageBox.warning(self, "Mot de passe", "Saisis le mot de passe de protection.")
+            QMessageBox.warning(self, L("Mot de passe"), L("Saisis le mot de passe de protection."))
             return
         if self.v("owner") != self.v("owner2") or self.v("user") != self.v("user2"):
-            QMessageBox.warning(self, "Mot de passe", "Les mots de passe et leurs confirmations ne correspondent pas.")
+            QMessageBox.warning(self, L("Mot de passe"), L("Les mots de passe et leurs confirmations ne correspondent pas."))
             return
         if self.v("user") and self.v("user") == self.v("owner"):
-            QMessageBox.warning(self, "Mot de passe", "Le mot de passe d'ouverture doit être différent du mot "
-                                "de passe de protection, sinon il donnerait tous les droits.")
+            QMessageBox.warning(self, L("Mot de passe"), L("Le mot de passe d'ouverture doit être différent du mot "
+                                "de passe de protection, sinon il donnerait tous les droits."))
             return
         super().accept()
 
 
 class MetadataDialog(Form):
-    KEYS = [("title", "Titre"), ("author", "Auteur"), ("subject", "Sujet"), ("keywords", "Mots-clés"),
-            ("creator", "Application"), ("producer", "Producteur")]
+    KEYS = [("title", L("Titre")), ("author", L("Auteur")), ("subject", L("Sujet")), ("keywords", L("Mots-clés")),
+            ("creator", L("Application")), ("producer", L("Producteur"))]
 
     def __init__(self, parent, meta, info_text):
-        super().__init__(parent, "Propriétés du document", 520)
+        super().__init__(parent, L("Propriétés du document"), 520)
         for k, lbl in self.KEYS:
             self.line(k, lbl + " :", meta.get(k) or "")
         self.note(info_text)
-        self.buttons("Enregistrer")
+        self.buttons(L("Enregistrer"))
 
     def values(self):
         return {k: self.v(k) for k, _ in self.KEYS}
@@ -819,12 +824,12 @@ class MetadataDialog(Form):
 
 class ImagesDialog(Form):
     def __init__(self, parent, npages, folder):
-        super().__init__(parent, "Exporter en images")
-        self.combo("fmt", "Format :", ["PNG", "JPEG", "TIFF"])
-        self.spin("dpi", "Résolution (dpi) :", 150, 36, 600)
-        self.line("pages", "Pages :", f"1-{npages}")
-        self.folder("folder", "Dossier :", folder)
-        self.buttons("Exporter")
+        super().__init__(parent, L("Exporter en images"))
+        self.combo("fmt", L("Format :"), ["PNG", "JPEG", "TIFF"])
+        self.spin("dpi", L("Résolution (dpi) :"), 150, 36, 600)
+        self.line("pages", L("Pages :"), f"1-{npages}")
+        self.folder("folder", L("Dossier :"), folder)
+        self.buttons(L("Exporter"))
 
 
 class BlankPageDialog(Form):
@@ -832,24 +837,25 @@ class BlankPageDialog(Form):
              "A5 portrait": (420, 595), "Lettre US": (612, 792), "Comme la page courante": None}
 
     def __init__(self, parent):
-        super().__init__(parent, "Insérer des pages vierges")
-        self.combo("size", "Format :", list(self.SIZES), "Comme la page courante")
-        self.spin("count", "Nombre :", 1, 1, 500)
-        self.combo("where", "Position :", ["Après la page courante", "Avant la page courante",
+        super().__init__(parent, L("Insérer des pages vierges"))
+        self.combo("size", L("Format :"), list(self.SIZES), "Comme la page courante")
+        self.spin("count", L("Nombre :"), 1, 1, 500)
+        self.combo("where", L("Position :"), ["Après la page courante", "Avant la page courante",
                                            "À la fin du document"])
-        self.buttons("Insérer")
+        self.buttons(L("Insérer"))
 
 
 class OcrDialog(Form):
     def __init__(self, parent, npages):
-        super().__init__(parent, "Reconnaissance de texte (OCR)", 460)
-        self.note("Rend le texte des pages scannées sélectionnable et recherchable. "
-                  "Les pages concernées sont recomposées (image + texte invisible).")
-        self.combo("lang", "Langue :", ["Français", "Anglais", "Français + Anglais"], "Français")
-        self.spin("dpi", "Résolution (dpi) :", 300, 150, 600)
-        self.line("pages", "Pages :", f"1-{npages}")
-        self.check("skip", "Ignorer les pages qui contiennent déjà du texte", True)
-        self.buttons("Lancer l'OCR")
+        super().__init__(parent, L("Reconnaissance de texte (OCR)"), 460)
+        self.note(L("Rend le texte des pages scannées sélectionnable et recherchable. "
+                  "Les pages concernées sont recomposées (image + texte invisible)."))
+        self.combo("lang", L("Langue :"), ["Français", "Anglais", "Français + Anglais"],
+                   {"fr": "Français", "en": "Anglais"}.get(LANG, "Français + Anglais"))
+        self.spin("dpi", L("Résolution (dpi) :"), 300, 150, 600)
+        self.line("pages", L("Pages :"), f"1-{npages}")
+        self.check("skip", L("Ignorer les pages qui contiennent déjà du texte"), True)
+        self.buttons(L("Lancer l'OCR"))
 
     def lang(self):
         return {"Français": "fra", "Anglais": "eng", "Français + Anglais": "fra+eng"}[self.v("lang")]
@@ -860,38 +866,38 @@ class ToPdfDialog(QDialog):
 
     def __init__(self, parent, start_dir):
         super().__init__(parent)
-        self.setWindowTitle("Créer un PDF à partir de fichiers")
+        self.setWindowTitle(L("Créer un PDF à partir de fichiers"))
         self.resize(620, 420)
         self.start_dir = start_dir
         lay = QVBoxLayout(self)
-        lay.addWidget(QLabel("Fichiers à convertir (dans l'ordre) : images, Word, Excel, PowerPoint, "
-                             "OpenOffice, texte, HTML, RTF, EPUB, XPS…"))
+        lay.addWidget(QLabel(L("Fichiers à convertir (dans l'ordre) : images, Word, Excel, PowerPoint, "
+                             "OpenOffice, texte, HTML, RTF, EPUB, XPS…")))
         self.list = QListWidget()
         self.list.setDragDropMode(QListWidget.InternalMove)
         lay.addWidget(self.list)
         hb = QHBoxLayout()
-        for txt, fn in (("Ajouter…", self.add), ("Retirer", self.remove), ("Monter", lambda: self.mv(-1)),
-                        ("Descendre", lambda: self.mv(1))):
+        for txt, fn in ((L("Ajouter…"), self.add), (L("Retirer"), self.remove), (L("Monter"), lambda: self.mv(-1)),
+                        (L("Descendre"), lambda: self.mv(1))):
             b = QPushButton(txt)
             b.clicked.connect(fn)
             hb.addWidget(b)
         hb.addStretch()
         lay.addLayout(hb)
-        self.combine = QCheckBox("Combiner en un seul PDF")
+        self.combine = QCheckBox(L("Combiner en un seul PDF"))
         self.combine.setChecked(True)
         lay.addWidget(self.combine)
-        self.a4 = QCheckBox("Images : mettre chaque image sur une page A4")
+        self.a4 = QCheckBox(L("Images : mettre chaque image sur une page A4"))
         lay.addWidget(self.a4)
         bb = QDialogButtonBox(QDialogButtonBox.Ok | QDialogButtonBox.Cancel)
-        bb.button(QDialogButtonBox.Ok).setText("Convertir")
-        bb.button(QDialogButtonBox.Cancel).setText("Annuler")
+        bb.button(QDialogButtonBox.Ok).setText(L("Convertir"))
+        bb.button(QDialogButtonBox.Cancel).setText(L("Annuler"))
         bb.accepted.connect(self.accept)
         bb.rejected.connect(self.reject)
         lay.addWidget(bb)
 
     def add(self, files=None):
         if not files:
-            files, _ = QFileDialog.getOpenFileNames(self, "Fichiers", self.start_dir, "Tous les fichiers (*.*)")
+            files, _ = QFileDialog.getOpenFileNames(self, L("Fichiers"), self.start_dir, L("Tous les fichiers (*.*)"))
         for f in files:
             it = QListWidgetItem(os.path.basename(f))
             it.setData(Qt.UserRole, f)
@@ -917,17 +923,17 @@ class ToPdfDialog(QDialog):
 class MergeDialog(ToPdfDialog):
     def __init__(self, parent, start_dir, current=None):
         super().__init__(parent, start_dir)
-        self.setWindowTitle("Fusionner des PDF")
+        self.setWindowTitle(L("Fusionner des PDF"))
         self.combine.hide()
         self.a4.hide()
-        self.findChild(QLabel).setText("PDF à fusionner (glisser pour réordonner) :")
+        self.findChild(QLabel).setText(L("PDF à fusionner (glisser pour réordonner) :"))
         if current:
             self.add([current])
 
     def add(self, files=None):
         if not files:
             files, _ = QFileDialog.getOpenFileNames(self, "PDF", self.start_dir,
-                                                    "Documents (*.pdf *.png *.jpg *.jpeg *.tif *.tiff *.xps *.epub)")
+                                                    L("Documents (*.pdf *.png *.jpg *.jpeg *.tif *.tiff *.xps *.epub)"))
         super().add(files)
 
 
@@ -938,27 +944,28 @@ class PrintDialog(Form):
 
     def __init__(self, parent, npages, current, settings):
         from PySide6.QtPrintSupport import QPrinterInfo
-        super().__init__(parent, "Imprimer", 460)
+        super().__init__(parent, L("Imprimer"), 460)
         self.infos = {p.printerName(): p for p in QPrinterInfo.availablePrinters()}
         default = QPrinterInfo.defaultPrinter().printerName()
         last = settings.value("print_printer", default)
-        self.combo("printer", "Imprimante :", list(self.infos), last if last in self.infos else default)
+        self.combo("printer", L("Imprimante :"), list(self.infos), last if last in self.infos else default)
         self.duplex_info = QLabel()
         self.duplex_info.setStyleSheet("color:#6b6f75;")
         self.form.addRow("", self.duplex_info)
-        self.combo("pages", "Pages :", ["Toutes", "Page courante", "Pages choisies"])
-        self.line("range", "Pages choisies :", f"1-{npages}", placeholder="ex. 1-3, 5")
+        self.combo("pages", L("Pages :"), ["Toutes", "Page courante", "Pages choisies"])
+        self.line("range", L("Pages choisies :"), f"1-{npages}", placeholder="ex. 1-3, 5")
         self.w["range"].setEnabled(False)
-        self.w["pages"].currentTextChanged.connect(lambda t: self.w["range"].setEnabled(t == "Pages choisies"))
-        self.spin("copies", "Copies :", 1, 1, 999)
-        self.combo("duplex", "Recto verso :", [n for n, _ in self.DUPLEX])
-        self.combo("color", "Couleur :", ["Couleur", "Noir et blanc"], settings.value("print_color", "Couleur"))
-        self.combo("fit", "Mise à l'échelle :", ["Adapter à la feuille", "Taille réelle"])
-        self.check("rotate", "Tourner les pages paysage pour remplir la feuille", True)
+        self.w["pages"].currentIndexChanged.connect(
+            lambda: self.w["range"].setEnabled(self.v("pages") == "Pages choisies"))
+        self.spin("copies", L("Copies :"), 1, 1, 999)
+        self.combo("duplex", L("Recto verso :"), [n for n, _ in self.DUPLEX])
+        self.combo("color", L("Couleur :"), ["Couleur", "Noir et blanc"], settings.value("print_color", "Couleur"))
+        self.combo("fit", L("Mise à l'échelle :"), ["Adapter à la feuille", "Taille réelle"])
+        self.check("rotate", L("Tourner les pages paysage pour remplir la feuille"), True)
         self._duplex_pref = settings.value("print_duplex", "none")
         self.w["printer"].currentTextChanged.connect(self._printer_changed)
         self._printer_changed(self.v("printer"))
-        self.buttons("Imprimer")
+        self.buttons(L("Imprimer"))
         self.npages, self.current = npages, current
 
     def _printer_changed(self, name):
@@ -975,8 +982,8 @@ class PrintDialog(Form):
         else:
             codes = [k for _, k in self.DUPLEX]
             c.setCurrentIndex(codes.index(self._duplex_pref) if self._duplex_pref in codes else 0)
-        self.duplex_info.setText("Recto verso automatique disponible." if ok
-                                 else "Cette imprimante ne gère pas le recto verso automatique.")
+        self.duplex_info.setText(L("Recto verso automatique disponible.") if ok
+                                 else L("Cette imprimante ne gère pas le recto verso automatique."))
 
     def duplex(self):
         return dict(self.DUPLEX)[self.v("duplex")]

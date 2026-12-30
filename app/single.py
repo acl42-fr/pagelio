@@ -58,6 +58,14 @@ class Instance(QObject):
         s.disconnectFromServer()
         return ok
 
+    def release(self):
+        """Libère la place avant un redémarrage de l'appli."""
+        if self.server:
+            self.server.close()
+        if self.mutex:
+            self.k32.CloseHandle(self.mutex)
+            self.mutex = None
+
     def listen(self, callback):
         if self.mutex is None:
             return

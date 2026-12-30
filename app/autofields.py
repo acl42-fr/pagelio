@@ -7,10 +7,13 @@ import numpy as np
 import pymupdf
 
 from .core import to_pdf_rect
+from .i18n import L
 from .scantable import DPI, is_scan, ocr_words
 
 K = 72 / DPI                       # pixel -> point
 LEADERS = set("._…‥·")
+# « signature » dans les langues de l'interface
+SIGN = re.compile(r"signature|firma|unterschrift|assinatura", re.I)
 BOX_CHARS = set("☐□❏❐❑❒\uf0a8\uf06f\uf071\uf072")
 
 
@@ -284,7 +287,7 @@ def detect(page, lang="fra"):
         txt = _clean(right[0][4]) if right else ""
         left = [s for s in row if s[2] <= first + 2]
         grp = _clean(max(left, key=lambda s: s[2])[4]) if left else ""
-        f.name = " - ".join(p for p in ((grp, txt) if len(mates) > 1 or not txt else (txt,)) if p) or "case"
+        f.name = " - ".join(p for p in ((grp, txt) if len(mates) > 1 or not txt else (txt,)) if p) or L("case")
         f.section = _section(segs, max(left, key=lambda s: s[2])[0] if left else r.x0, cy)
 
     # pointillés tapés au clavier, puis dessinés ou scannés
@@ -317,11 +320,11 @@ def detect(page, lang="fra"):
             if up:
                 f.line = getattr(up, "line", 1) + 1
                 f.root = getattr(up, "root", up.name)
-                f.name = f"{f.root} ligne {f.line}"
+                f.name = L("{0} ligne {1}", f.root, f.line)
                 f.section = up.section
             else:
                 above = [s for s in segs if 0 < r.y0 - s[6] + 6 < 25 and s[0] < r.x1 and s[2] > r.x0]
-                f.name = _clean(max(above, key=lambda s: s[6])[4]) if above else "texte"
+                f.name = _clean(max(above, key=lambda s: s[6])[4]) if above else L("texte")
         if not dotted and r.width > 0.85 * page.rect.width:
             f.on = False           # trait sur toute la page : souvent une simple séparation
         out.append(f)
@@ -360,11 +363,11 @@ def detect(page, lang="fra"):
         top = [s for s in segs if s[3] <= r.y0 + 2 and s[0] < r.x1 and s[2] > r.x0]
         parts = [_clean(max(left, key=lambda s: s[2])[4]) if left else "",
                  _clean(max(top, key=lambda s: s[3])[4]) if top else ""]
-        out.append(Found("text", r, " - ".join(p for p in parts if p) or "cellule"))
+        out.append(Found("text", r, " - ".join(p for p in parts if p) or L("cellule")))
 
     # signature : place libre sous « Signature … »
     for s in segs:
-        if not re.match(r"(date et )?signature", _clean(s[4]), re.I) or len(s[4]) > 60:
+        if not re.match(r"(date et |date and |fecha y |data e )?(signature|firma|unterschrift|assinatura|signed|unterzeichnet)", _clean(s[4]), re.I) or len(s[4]) > 60:
             continue
         y = s[3]
         for o in sorted(segs, key=lambda o: o[1]):

@@ -9,6 +9,7 @@ import tempfile
 import pymupdf
 
 from .core import hex_to_rgb
+from .i18n import L
 
 OFFICE_EXT = {".doc", ".docx", ".odt", ".rtf", ".xls", ".xlsx", ".ods", ".csv", ".ppt", ".pptx",
               ".odp", ".html", ".htm", ".wpd", ".pub", ".vsd", ".vsdx", ".dot", ".dotx", ".xlsm"}
@@ -92,7 +93,7 @@ def merge(files, progress=None):
         if not src.is_pdf:
             src = pymupdf.open("pdf", src.convert_to_pdf())
         if src.is_encrypted:
-            raise ValueError(f"{os.path.basename(f)} est protégé par mot de passe.")
+            raise ValueError(L("{0} est protégé par mot de passe.", os.path.basename(f)))
         out.insert_pdf(src)
         src.close()
     return out
@@ -115,7 +116,7 @@ def split(doc, mode, n, ranges, folder, base, progress=None):
     else:
         toc = [t for t in doc.get_toc() if t[0] == 1]
         if not toc:
-            raise ValueError("Le document n'a pas de signets de niveau 1.")
+            raise ValueError(L("Le document n'a pas de signets de niveau 1."))
         for k, t in enumerate(toc):
             a = max(0, t[2] - 1)
             b = (toc[k + 1][2] - 1) if k + 1 < len(toc) else N
@@ -158,7 +159,7 @@ def export_images(doc, pages, fmt, dpi, folder, base, progress=None):
     ext = {"PNG": "png", "JPEG": "jpg", "TIFF": "tif"}[fmt]
     outs = []
     for k, i in enumerate(pages):
-        _tick(progress, k, len(pages), f"page {i + 1}")
+        _tick(progress, k, len(pages), L("page {0}", i + 1))
         pix = doc[i].get_pixmap(dpi=dpi, alpha=False)
         path = free_path(os.path.join(folder, f"{base}_p{i + 1:03d}.{ext}"))
         if ext == "jpg":
@@ -184,7 +185,7 @@ def to_docx(pdf_bytes, out, pages=None, progress=None):
     tmp.write(pdf_bytes)
     tmp.close()
     try:
-        _tick(progress, 0, 2, "Analyse de la mise en page…")
+        _tick(progress, 0, 2, L("Analyse de la mise en page…"))
         cv = Converter(tmp.name)
         cv.convert(out, pages=pages)
         cv.close()
@@ -201,14 +202,14 @@ def to_xlsx(doc, out, progress=None):
     found = 0
     from .scantable import is_scan, page_rows
     for i, page in enumerate(doc):
-        _tick(progress, i, doc.page_count, f"page {i + 1}")
+        _tick(progress, i, doc.page_count, L("page {0}", i + 1))
         if is_scan(page):
             # page scannée : OCR et reconstitution des cellules d'après les traits du tableau
-            _tick(progress, i, doc.page_count, f"page {i + 1} : lecture du scan (OCR)…")
+            _tick(progress, i, doc.page_count, L("page {0} : lecture du scan (OCR)…", i + 1))
             rows = page_rows(page)
             if rows:
                 found += 1
-                ws = wb.create_sheet(f"Page {i + 1}")
+                ws = wb.create_sheet(L("Page {0}", i + 1))
                 for row in rows:
                     _append(ws, row)
                 _fit_columns(ws)
@@ -229,7 +230,7 @@ def to_xlsx(doc, out, progress=None):
                 ws.column_dimensions[get_column_letter(c)].width = 18
     if not found:
         # pas de tableau détecté : texte ligne par ligne, colonnes séparées par les grands espaces
-        ws = wb.create_sheet("Texte")
+        ws = wb.create_sheet(L("Texte"))
         for i, page in enumerate(doc):
             for line in _lines_as_columns(page):
                 _append(ws, line)
@@ -310,7 +311,7 @@ def to_pptx(doc, out, progress=None):
     tmpd = tempfile.mkdtemp()
     try:
         for i, page in enumerate(doc):
-            _tick(progress, i, doc.page_count, f"page {i + 1}")
+            _tick(progress, i, doc.page_count, L("page {0}", i + 1))
             s = prs.slides.add_slide(blank)
             p = os.path.join(tmpd, f"{i}.png")
             page.get_pixmap(dpi=150).save(p)
@@ -363,8 +364,8 @@ def find_soffice():
 def office_to_pdf(path):
     soffice = find_soffice()
     if not soffice:
-        raise RuntimeError("LibreOffice n'est pas installé : il est nécessaire pour convertir les "
-                           "documents Office. Installe-le depuis https://fr.libreoffice.org/")
+        raise RuntimeError(L("LibreOffice n'est pas installé : il est nécessaire pour convertir les "
+                           "documents Office. Installe-le depuis https://fr.libreoffice.org/"))
     outdir = tempfile.mkdtemp()
     prof = "file:///" + tempfile.mkdtemp().replace("\\", "/")
     cmd = [soffice, f"-env:UserInstallation={prof}", "--headless", "--norestore",
@@ -373,7 +374,7 @@ def office_to_pdf(path):
                    creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
     out = os.path.join(outdir, os.path.splitext(os.path.basename(path))[0] + ".pdf")
     if not os.path.exists(out):
-        raise RuntimeError(f"Échec de conversion de {os.path.basename(path)}.")
+        raise RuntimeError(L("Échec de conversion de {0}.", os.path.basename(path)))
     with open(out, "rb") as f:
         data = f.read()
     shutil.rmtree(outdir, ignore_errors=True)
@@ -412,7 +413,7 @@ def ocr(pdf_bytes, pages, lang, dpi, skip_text, progress=None):
     done = 0
     pages = set(pages)
     for i, page in enumerate(src):
-        _tick(progress, i, src.page_count, f"page {i + 1}/{src.page_count}")
+        _tick(progress, i, src.page_count, L("page {0}", f"{i + 1}/{src.page_count}"))
         if i not in pages or (skip_text and page.get_text().strip()):
             out.insert_pdf(src, from_page=i, to_page=i)
             continue

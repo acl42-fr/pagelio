@@ -7,6 +7,7 @@ from PySide6.QtGui import QColor, QPen, QBrush, QImage, QGuiApplication, QCursor
 from PySide6.QtWidgets import QInputDialog, QMessageBox, QFileDialog
 
 from .core import to_view_rect, hex_to_rgb, rgb_to_hex
+from .i18n import L
 
 MOVABLE = {pymupdf.PDF_ANNOT_FREE_TEXT, pymupdf.PDF_ANNOT_SQUARE, pymupdf.PDF_ANNOT_CIRCLE,
            pymupdf.PDF_ANNOT_TEXT, pymupdf.PDF_ANNOT_STAMP, pymupdf.PDF_ANNOT_REDACT,
@@ -117,7 +118,7 @@ class HandTool(Tool):
     hand = True
     fields_clickable = True
     cursor = Qt.OpenHandCursor
-    name = "Main"
+    name = L("Main")
 
 
 # ------------------------------------------------------------------ glisser un rectangle
@@ -175,7 +176,7 @@ class DragTool(Tool):
 class SelectTool(Tool):
     cursor = Qt.ArrowCursor
     fields_clickable = True
-    name = "Sélection"
+    name = L("Sélection")
 
     def __init__(self, win):
         super().__init__(win)
@@ -272,7 +273,7 @@ class SelectTool(Tool):
 # ------------------------------------------------------------------ sélection de texte
 class TextSelectTool(Tool):
     cursor = Qt.IBeamCursor
-    name = "Sélection de texte"
+    name = L("Sélection de texte")
     markup = None   # None = copier ; sinon 'highlight' / 'underline' / 'strikeout'
     fields_clickable = True
 
@@ -303,7 +304,7 @@ class TextSelectTool(Tool):
         self.words = sort_words(self.pdf.doc[idx])
         if not self.words:
             self.start = None
-            self.win.status("Aucun texte sur cette page (document scanné ? utilise l'OCR).")
+            self.win.status(L("Aucun texte sur cette page (document scanné ? utilise l'OCR)."))
             return
         self.start = (idx, self._word_index(pt))
         self.sel_words = []
@@ -344,7 +345,7 @@ class TextSelectTool(Tool):
             last = key
         txt = "".join(lines)
         QGuiApplication.clipboard().setText(txt)
-        self.win.status(f"{len(self.sel_words)} mot(s) copié(s) dans le presse-papiers.")
+        self.win.status(L("{0} mot(s) copié(s) dans le presse-papiers.", len(self.sel_words)))
 
     def apply_markup(self, idx):
         page = self.pdf.doc[idx]
@@ -396,8 +397,8 @@ class MarkupTool(TextSelectTool):
     def __init__(self, win, kind):
         super().__init__(win)
         self.markup = kind
-        self.name = {"highlight": "Surligner", "underline": "Souligner",
-                     "strikeout": "Barrer", "squiggly": "Ondulé"}[kind]
+        self.name = {"highlight": L("Surligner"), "underline": L("Souligner"),
+                     "strikeout": L("Barrer"), "squiggly": L("Ondulé")}[kind]
 
 
 # ------------------------------------------------------------------ formes
@@ -405,7 +406,7 @@ class ShapeTool(DragTool):
     def __init__(self, win, kind):
         super().__init__(win)
         self.kind = kind
-        self.name = {"rect": "Rectangle", "circle": "Ellipse", "line": "Ligne", "arrow": "Flèche"}[kind]
+        self.name = {"rect": L("Rectangle"), "circle": L("Ellipse"), "line": L("Ligne"), "arrow": L("Flèche")}[kind]
 
     def paint_shape(self, p, r):
         p.setPen(QPen(QColor(self.st("color")), max(1, self.st("width") * self.view.zoom)))
@@ -456,7 +457,7 @@ class ShapeTool(DragTool):
 
 
 class InkTool(Tool):
-    name = "Dessin libre"
+    name = L("Dessin libre")
 
     def __init__(self, win):
         super().__init__(win)
@@ -505,7 +506,7 @@ class InkTool(Tool):
 # ------------------------------------------------------------------ texte
 class AddTextTool(DragTool):
     """Zone de texte (annotation FreeText, déplaçable et modifiable)."""
-    name = "Ajouter du texte"
+    name = L("Ajouter du texte")
     cursor = Qt.IBeamCursor
     allow_click = True
 
@@ -517,7 +518,7 @@ class AddTextTool(DragTool):
 
     def create(self, idx, rect):
         from .dialogs import TextDialog
-        d = TextDialog(self.win, "Ajouter du texte", font=self.st("font"), size=self.st("fontsize"),
+        d = TextDialog(self.win, L("Ajouter du texte"), font=self.st("font"), size=self.st("fontsize"),
                        color=self.st("text_color"))
         if not d.exec():
             return
@@ -574,7 +575,7 @@ def add_freetext(win, pdf, idx, rect, text, font, size, color, border=None, fill
 
 class EditTextTool(Tool):
     """Modifier un paragraphe de texte existant du PDF."""
-    name = "Modifier le texte"
+    name = L("Modifier le texte")
     cursor = Qt.IBeamCursor
 
     def __init__(self, win):
@@ -643,7 +644,7 @@ class EditTextTool(Tool):
             return
         lines, block = self.find_block(idx, pt)
         if not lines:
-            self.win.status("Clique sur un texte. (Sur un scan, lance d'abord l'OCR.)")
+            self.win.status(L("Clique sur un texte. (Sur un scan, lance d'abord l'OCR.)"))
             return
         page = self.pdf.doc[idx]
         spans = [s for l in lines for s in l["spans"]]
@@ -720,8 +721,9 @@ class EditTextTool(Tool):
         self.hover = None
         self.done([idx])
         if extra > 0:
-            self.win.status(f"Le paragraphe fait {extra} ligne(s) de plus qu'avant : vérifie qu'il ne "
-                            "chevauche pas le texte suivant (Ctrl+Z pour annuler).", 12000)
+            self.win.status(L("Le paragraphe fait {0} ligne(s) de plus qu'avant : vérifie qu'il ne chevauche pas le "
+                              "texte suivant (Ctrl+Z pour annuler).",
+                              extra), 12000)
 
     @staticmethod
     def wrap(text, font, size, w_first, w_next):
@@ -742,13 +744,13 @@ class EditTextTool(Tool):
 
 # ------------------------------------------------------------------ note, image, lien, etc.
 class NoteTool(Tool):
-    name = "Note"
+    name = L("Note")
     cursor = Qt.PointingHandCursor
 
     def press(self, idx, pt, sp, ev):
         if idx is None:
             return
-        txt, ok = QInputDialog.getMultiLineText(self.win, "Note", "Commentaire :")
+        txt, ok = QInputDialog.getMultiLineText(self.win, L("Note"), L("Commentaire :"))
         if not ok or not txt.strip():
             return
         page = self.pdf.doc[idx]
@@ -768,7 +770,7 @@ class SymbolTool(Tool):
     def __init__(self, win, kind):
         super().__init__(win)
         self.kind = kind
-        self.name = {"check": "Coche", "cross": "Croix", "dot": "Point", "date": "Date"}[kind]
+        self.name = {"check": L("Coche"), "cross": L("Croix"), "dot": L("Point"), "date": L("Date")}[kind]
 
     def press(self, idx, pt, sp, ev):
         if idx is None:
@@ -785,7 +787,7 @@ class SymbolTool(Tool):
 
 
 class StampTool(Tool):
-    name = "Tampon"
+    name = L("Tampon")
     cursor = Qt.PointingHandCursor
 
     def press(self, idx, pt, sp, ev):
@@ -805,7 +807,7 @@ class StampTool(Tool):
 
 
 class ImageTool(DragTool):
-    name = "Image"
+    name = L("Image")
     allow_click = True
 
     def click(self, idx, pt):
@@ -815,14 +817,14 @@ class ImageTool(DragTool):
         self.insert(idx, rect)
 
     def insert(self, idx, rect, auto=False):
-        fn, _ = QFileDialog.getOpenFileName(self.win, "Insérer une image", self.win.last_dir(),
-                                            "Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)")
+        fn, _ = QFileDialog.getOpenFileName(self.win, L("Insérer une image"), self.win.last_dir(),
+                                            L("Images (*.png *.jpg *.jpeg *.bmp *.gif *.tif *.tiff *.webp)"))
         if not fn:
             return
         self.win.remember_dir(fn)
         img = QImage(fn)
         if img.isNull():
-            QMessageBox.warning(self.win, "Image", "Image illisible.")
+            QMessageBox.warning(self.win, L("Image"), L("Image illisible."))
             return
         if auto:
             w = min(img.width() * 72 / 150, 300)
@@ -851,7 +853,7 @@ def insert_png(pdf, idx, rect, png, snapshot=True):
 
 class SignatureTool(Tool):
     """Place la signature choisie : clic = taille par défaut, glisser = taille libre."""
-    name = "Signature"
+    name = L("Signature")
     cursor = Qt.CrossCursor
 
     def __init__(self, win, png):
@@ -890,7 +892,7 @@ class SignatureTool(Tool):
         b = self.view.scene_to_pdf(sidx, qr.bottomRight())
         insert_png(self.pdf, sidx, pymupdf.Rect(a, b).normalize(), self.png)
         self.done([sidx])
-        self.win.status("Signature apposée. Ctrl+Z pour annuler.")
+        self.win.status(L("Signature apposée. Ctrl+Z pour annuler."))
 
     def paint(self, p):
         if self.start and self.cur and (abs(self.start[1].x() - self.cur.x()) + abs(self.start[1].y() - self.cur.y())) >= 6:
@@ -908,7 +910,7 @@ class SignatureTool(Tool):
 
 
 class WhiteoutTool(DragTool):
-    name = "Masquer (blanc)"
+    name = L("Masquer (blanc)")
 
     def paint_shape(self, p, r):
         p.setPen(QPen(QColor("#888"), 1, Qt.DashLine))
@@ -919,12 +921,12 @@ class WhiteoutTool(DragTool):
         self.pdf.snapshot()
         page.draw_rect(rect, color=None, fill=(1, 1, 1), overlay=True)
         self.done([idx])
-        self.win.status("Zone masquée visuellement seulement : le texte dessous reste copiable. "
-                        "Pour une information sensible, utilise « Caviarder ».", 12000)
+        self.win.status(L("Zone masquée visuellement seulement : le texte dessous reste copiable. "
+                        "Pour une information sensible, utilise « Caviarder »."), 12000)
 
 
 class RedactTool(DragTool):
-    name = "Caviarder"
+    name = L("Caviarder")
 
     def paint_shape(self, p, r):
         p.setPen(QPen(QColor("#c62828"), 1.5))
@@ -937,16 +939,16 @@ class RedactTool(DragTool):
         a.set_colors(stroke=(0.8, 0, 0))
         a.update()
         self.done([idx])
-        self.win.status("Zone marquée. « Appliquer le caviardage » supprime définitivement le contenu.")
+        self.win.status(L("Zone marquée. « Appliquer le caviardage » supprime définitivement le contenu."))
         self.win.refresh_panels()
 
 
 class LinkTool(DragTool):
-    name = "Lien"
+    name = L("Lien")
 
     def apply(self, idx, page, rect):
-        txt, ok = QInputDialog.getText(self.win, "Lien",
-                                       "Adresse web (https://…) ou numéro de page :")
+        txt, ok = QInputDialog.getText(self.win, L("Lien"),
+                                       L("Adresse web (https://…) ou numéro de page :"))
         if not ok or not txt.strip():
             return
         txt = txt.strip()
@@ -954,7 +956,7 @@ class LinkTool(DragTool):
         if txt.isdigit():
             n = int(txt) - 1
             if not 0 <= n < self.pdf.doc.page_count:
-                QMessageBox.warning(self.win, "Lien", "Numéro de page invalide.")
+                QMessageBox.warning(self.win, L("Lien"), L("Numéro de page invalide."))
                 return
             page.insert_link({"kind": pymupdf.LINK_GOTO, "from": rect, "page": n, "to": pymupdf.Point(0, 0)})
         else:
@@ -962,11 +964,11 @@ class LinkTool(DragTool):
                 txt = ("mailto:" + txt) if "@" in txt else "https://" + txt
             page.insert_link({"kind": pymupdf.LINK_URI, "from": rect, "uri": txt})
         self.done([idx])
-        self.win.status("Lien ajouté.")
+        self.win.status(L("Lien ajouté."))
 
 
 class CropTool(DragTool):
-    name = "Recadrer"
+    name = L("Recadrer")
 
     def paint_shape(self, p, r):
         p.setPen(QPen(QColor("#0078d7"), 2))
@@ -974,8 +976,8 @@ class CropTool(DragTool):
         p.drawRect(r)
 
     def apply(self, idx, page, rect):
-        b = QMessageBox.question(self.win, "Recadrer", "Appliquer le recadrage à toutes les pages ?\n"
-                                 "Oui = toutes, Non = cette page seulement.",
+        b = QMessageBox.question(self.win, L("Recadrer"), L("Appliquer le recadrage à toutes les pages ?\n"
+                                 "Oui = toutes, Non = cette page seulement."),
                                  QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
         if b == QMessageBox.Cancel:
             return
@@ -993,12 +995,12 @@ class CropTool(DragTool):
         self.win.set_tool("hand")
         self.done(full=True)
         if errors:
-            self.win.status(f"{errors} page(s) non recadrée(s) (zone hors page).")
+            self.win.status(L("{0} page(s) non recadrée(s) (zone hors page).", errors))
 
 
 # ------------------------------------------------------------------ formulaires
 class FormFillTool(Tool):
-    name = "Remplir"
+    name = L("Remplir")
     cursor = Qt.ArrowCursor
 
     def widget_at(self, idx, pt):
@@ -1029,12 +1031,12 @@ class FieldCreateTool(DragTool):
     def __init__(self, win, kind):
         super().__init__(win)
         self.kind = kind
-        self.name = {"text": "Champ texte", "check": "Case à cocher", "combo": "Liste déroulante",
-                     "sig": "Champ signature"}[kind]
+        self.name = {"text": L("Champ texte"), "check": L("Case à cocher"), "combo": L("Liste déroulante"),
+                     "sig": L("Champ signature")}[kind]
 
     def apply(self, idx, page, rect):
         n = 1 + sum(1 for p in self.pdf.doc for _ in p.widgets())
-        name, ok = QInputDialog.getText(self.win, self.name, "Nom du champ :", text=f"champ_{n}")
+        name, ok = QInputDialog.getText(self.win, self.name, L("Nom du champ :"), text=f"champ_{n}")
         if not ok or not name.strip():
             return
         w = pymupdf.Widget()
@@ -1052,7 +1054,7 @@ class FieldCreateTool(DragTool):
             w.field_type = pymupdf.PDF_WIDGET_TYPE_CHECKBOX
             w.field_value = False
         elif self.kind == "combo":
-            vals, ok = QInputDialog.getText(self.win, self.name, "Choix (séparés par ;) :", text="Oui;Non")
+            vals, ok = QInputDialog.getText(self.win, self.name, L("Choix (séparés par ;) :"), text=L("Oui;Non"))
             if not ok:
                 return
             w.field_type = pymupdf.PDF_WIDGET_TYPE_COMBOBOX

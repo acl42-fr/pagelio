@@ -1,6 +1,7 @@
 """Fenêtre principale de PDF Studio."""
 import json
 import os
+import subprocess
 import sys
 import traceback
 
@@ -17,8 +18,9 @@ from PySide6.QtWidgets import (QApplication, QMainWindow, QTabWidget, QToolBar, 
                                QStyleFactory)
 from PySide6.QtPrintSupport import QPrinter, QPrintDialog
 
-from . import autofields, ops, single, theme, updater, wininteg
+from . import autofields, i18n, ops, single, theme, updater, wininteg
 from . import icons as icons_mod
+from .i18n import L, LANG, LANGS
 from .core import PdfDoc, APP_NAME, APP_VERSION, parse_ranges, hex_to_rgb
 from .dialogs import (ColorButton, AnnotDialog, SignatureDialog, WatermarkDialog, HeaderFooterDialog,
                       SplitDialog, CompressDialog, SecurityDialog, MetadataDialog, ImagesDialog,
@@ -30,8 +32,8 @@ from .tools import (HandTool, SelectTool, TextSelectTool, MarkupTool, ShapeTool,
                     insert_png)
 from .view import PdfView
 
-FILTER_OPEN = ("PDF et images (convertis en PDF) (*.pdf *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp *.xps *.oxps *.epub "
-               "*.cbz *.fb2 *.svg);;PDF (*.pdf);;Tous les fichiers (*.*)")
+FILTER_OPEN = (L("PDF et images (convertis en PDF) (*.pdf *.png *.jpg *.jpeg *.tif *.tiff *.bmp *.gif *.webp *.xps *.oxps *.epub "
+               "*.cbz *.fb2 *.svg);;PDF (*.pdf);;Tous les fichiers (*.*)"))
 
 
 # ------------------------------------------------------------------ tâches longues
@@ -157,7 +159,7 @@ class BookmarkPanel(QWidget):
         self.tree.itemDoubleClicked.connect(lambda *a: self.rename())
         lay.addWidget(self.tree)
         hb = QHBoxLayout()
-        for txt, fn in (("Ajouter", self.add), ("Renommer", self.rename), ("Supprimer", self.delete)):
+        for txt, fn in ((L("Ajouter"), self.add), (L("Renommer"), self.rename), (L("Supprimer"), self.delete)):
             b = QPushButton(txt)
             b.clicked.connect(fn)
             hb.addWidget(b)
@@ -174,7 +176,7 @@ class BookmarkPanel(QWidget):
                 stack.pop()
             parent = stack[-1][1] if stack else self.tree.invisibleRootItem()
             it = QTreeWidgetItem(parent, [f"{title}"])
-            it.setToolTip(0, f"Page {page}")
+            it.setToolTip(0, L("Page {0}", page))
             it.setData(0, Qt.UserRole, k)
             stack.append((lvl, it))
         self.tree.expandToDepth(0)
@@ -201,7 +203,7 @@ class BookmarkPanel(QWidget):
         if not v:
             return
         p = v.current_page()
-        title, ok = QInputDialog.getText(self, "Nouveau signet", "Titre :", text=f"Page {p + 1}")
+        title, ok = QInputDialog.getText(self, L("Nouveau signet"), L("Titre :"), text=L("Page {0}", p + 1))
         if not ok or not title:
             return
         toc = [list(t[:3]) for t in self.toc]
@@ -219,7 +221,7 @@ class BookmarkPanel(QWidget):
         if not it:
             return
         k = it.data(0, Qt.UserRole)
-        title, ok = QInputDialog.getText(self, "Renommer le signet", "Titre :", text=self.toc[k][1])
+        title, ok = QInputDialog.getText(self, L("Renommer le signet"), L("Titre :"), text=self.toc[k][1])
         if ok and title:
             toc = [list(t[:3]) for t in self.toc]
             toc[k][1] = title
@@ -252,10 +254,10 @@ class CommentPanel(QWidget):
         self.list.itemDoubleClicked.connect(self.edit)
         lay.addWidget(self.list)
         hb = QHBoxLayout()
-        b = QPushButton("Supprimer")
+        b = QPushButton(L("Supprimer"))
         b.clicked.connect(self.delete)
         hb.addWidget(b)
-        b2 = QPushButton("Tout supprimer")
+        b2 = QPushButton(L("Tout supprimer"))
         b2.clicked.connect(self.delete_all)
         hb.addWidget(b2)
         lay.addLayout(hb)
@@ -322,8 +324,8 @@ class CommentPanel(QWidget):
 
     def delete_all(self):
         v = self.win.current_view()
-        if not v or QMessageBox.question(self, "Commentaires", "Supprimer tous les commentaires et "
-                                         "annotations du document ?") != QMessageBox.Yes:
+        if not v or QMessageBox.question(self, L("Commentaires"), L("Supprimer tous les commentaires et "
+                                         "annotations du document ?")) != QMessageBox.Yes:
             return
         v.pdf.snapshot()
         for page in v.pdf.doc:
@@ -334,15 +336,15 @@ class CommentPanel(QWidget):
         self.load(v.pdf)
 
 
-TYPE_FR = {"Highlight": "Surlignage", "Underline": "Soulignement", "StrikeOut": "Barré", "Squiggly": "Ondulé",
-           "FreeText": "Texte", "Text": "Note", "Square": "Rectangle", "Circle": "Ellipse", "Line": "Ligne",
-           "Ink": "Dessin", "Stamp": "Tampon", "Redact": "Caviardage", "Polygon": "Polygone",
-           "PolyLine": "Polyligne", "FileAttachment": "Pièce jointe", "Caret": "Insertion"}
+TYPE_FR = {"Highlight": L("Surlignage"), "Underline": L("Soulignement"), "StrikeOut": L("Barré"), "Squiggly": L("Ondulé"),
+           "FreeText": L("Texte"), "Text": L("Note"), "Square": L("Rectangle"), "Circle": L("Ellipse"), "Line": L("Ligne"),
+           "Ink": L("Dessin"), "Stamp": L("Tampon"), "Redact": L("Caviardage"), "Polygon": L("Polygone"),
+           "PolyLine": L("Polyligne"), "FileAttachment": L("Pièce jointe"), "Caret": L("Insertion")}
 
-WTYPE_FR = {pymupdf.PDF_WIDGET_TYPE_TEXT: "Texte", pymupdf.PDF_WIDGET_TYPE_CHECKBOX: "Case",
-            pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON: "Bouton radio", pymupdf.PDF_WIDGET_TYPE_COMBOBOX: "Liste",
-            pymupdf.PDF_WIDGET_TYPE_LISTBOX: "Liste", pymupdf.PDF_WIDGET_TYPE_SIGNATURE: "Signature",
-            pymupdf.PDF_WIDGET_TYPE_BUTTON: "Bouton"}
+WTYPE_FR = {pymupdf.PDF_WIDGET_TYPE_TEXT: L("Texte"), pymupdf.PDF_WIDGET_TYPE_CHECKBOX: L("Case"),
+            pymupdf.PDF_WIDGET_TYPE_RADIOBUTTON: L("Bouton radio"), pymupdf.PDF_WIDGET_TYPE_COMBOBOX: L("Liste"),
+            pymupdf.PDF_WIDGET_TYPE_LISTBOX: L("Liste"), pymupdf.PDF_WIDGET_TYPE_SIGNATURE: L("Signature"),
+            pymupdf.PDF_WIDGET_TYPE_BUTTON: L("Bouton")}
 
 
 class FieldPanel(QWidget):
@@ -355,7 +357,7 @@ class FieldPanel(QWidget):
         self.info.setWordWrap(True)
         lay.addWidget(self.info)
         self.table = QTableWidget(0, 3)
-        self.table.setHorizontalHeaderLabels(["Champ", "Type", "Valeur"])
+        self.table.setHorizontalHeaderLabels([L("Champ"), L("Type"), L("Valeur")])
         self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
         self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.Stretch)
         self.table.verticalHeader().hide()
@@ -363,7 +365,7 @@ class FieldPanel(QWidget):
         self.table.cellClicked.connect(self.clicked)
         lay.addWidget(self.table)
         hb = QHBoxLayout()
-        for txt, fn in (("Exporter…", self.export), ("Importer…", self.import_)):
+        for txt, fn in ((L("Exporter…"), self.export), (L("Importer…"), self.import_)):
             b = QPushButton(txt)
             b.clicked.connect(fn)
             hb.addWidget(b)
@@ -383,7 +385,7 @@ class FieldPanel(QWidget):
                     self.table.insertRow(r)
                     n = QTableWidgetItem(w.field_name or "")
                     n.setFlags(n.flags() & ~Qt.ItemIsEditable)
-                    n.setToolTip(f"Page {page.number + 1}")
+                    n.setToolTip(L("Page {0}", page.number + 1))
                     t = QTableWidgetItem(WTYPE_FR.get(w.field_type, w.field_type_string))
                     t.setFlags(t.flags() & ~Qt.ItemIsEditable)
                     val = w.field_value
@@ -399,9 +401,8 @@ class FieldPanel(QWidget):
                     self.table.setItem(r, 1, t)
                     self.table.setItem(r, 2, vi)
         n = len(self.rows)
-        self.info.setText(f"{n} champ(s) de formulaire. Clique dans un champ de la page ou modifie la "
-                          "valeur ici." if n else "Aucun champ interactif. Utilise « Ajouter du texte », "
-                          "« Coche »… pour remplir un formulaire papier, ou crée des champs.")
+        self.info.setText(L("{0} champ(s) de formulaire. Clique dans un champ de la page ou modifie la valeur ici.", n) if n else L("Aucun champ interactif. Utilise « Ajouter du texte », "
+                          "« Coche »… pour remplir un formulaire papier, ou crée des champs."))
         self._loading = False
 
     def _widget(self, r):
@@ -441,7 +442,7 @@ class FieldPanel(QWidget):
         v = self.win.current_view()
         if not v:
             return
-        fn, _ = QFileDialog.getSaveFileName(self, "Exporter les données", self.win.last_dir(),
+        fn, _ = QFileDialog.getSaveFileName(self, L("Exporter les données"), self.win.last_dir(),
                                             "JSON (*.json);;CSV (*.csv)")
         if not fn:
             return
@@ -453,19 +454,19 @@ class FieldPanel(QWidget):
             import csv
             with open(fn, "w", newline="", encoding="utf-8-sig") as f:
                 wr = csv.writer(f, delimiter=";")
-                wr.writerow(["Champ", "Valeur"])
+                wr.writerow([L("Champ"), L("Valeur")])
                 for k, val in data.items():
                     wr.writerow([k, val])
         else:
             with open(fn, "w", encoding="utf-8") as f:
                 json.dump(data, f, ensure_ascii=False, indent=2, default=str)
-        self.win.status(f"{len(data)} champ(s) exporté(s).")
+        self.win.status(L("{0} champ(s) exporté(s).", len(data)))
 
     def import_(self):
         v = self.win.current_view()
         if not v:
             return
-        fn, _ = QFileDialog.getOpenFileName(self, "Importer les données", self.win.last_dir(), "JSON (*.json)")
+        fn, _ = QFileDialog.getOpenFileName(self, L("Importer les données"), self.win.last_dir(), "JSON (*.json)")
         if not fn:
             return
         with open(fn, encoding="utf-8") as f:
@@ -479,7 +480,7 @@ class FieldPanel(QWidget):
                     w.update()
                     n += 1
         self.win.after_edit(v, None)
-        self.win.status(f"{n} champ(s) rempli(s).")
+        self.win.status(L("{0} champ(s) rempli(s).", n))
 
 
 class SearchPanel(QWidget):
@@ -489,14 +490,14 @@ class SearchPanel(QWidget):
         lay = QVBoxLayout(self)
         lay.setContentsMargins(2, 2, 2, 2)
         self.edit = QLineEdit()
-        self.edit.setPlaceholderText("Rechercher dans le document…")
+        self.edit.setPlaceholderText(L("Rechercher dans le document…"))
         self.edit.setClearButtonEnabled(True)
         self.edit.returnPressed.connect(self.search)
         lay.addWidget(self.edit)
         hb = QHBoxLayout()
-        bp = QPushButton("◀ Précédent")
+        bp = QPushButton(L("◀ Précédent"))
         bp.clicked.connect(lambda: self.step(-1))
-        bn = QPushButton("Suivant ▶")
+        bn = QPushButton(L("Suivant ▶"))
         bn.clicked.connect(lambda: self.step(1))
         hb.addWidget(bp)
         hb.addWidget(bn)
@@ -535,8 +536,8 @@ class SearchPanel(QWidget):
                         self.list.addItem(f"p.{page.number + 1} : …{ctx[:110]}…")
         finally:
             QApplication.restoreOverrideCursor()
-        self.count.setText(f"{len(self.hits)} résultat(s)" if self.hits else "Aucun résultat "
-                           "(document scanné ? lance l'OCR)")
+        self.count.setText(L("{0} résultat(s)", len(self.hits)) if self.hits else L("Aucun résultat "
+                           "(document scanné ? lance l'OCR)"))
         v.viewport().update()
         if self.hits:
             self.show_hit(0)
@@ -566,6 +567,7 @@ class MainWindow(QMainWindow):
         self.settings = QSettings("ACL", "PDFStudio")
         self.style = dict(color="#d32f2f", hl_color="#ffeb3b", fill="", width=2.0, opacity=1.0,
                           fontsize=12.0, font="Helvetica", text_color="#000000", sig_width=150)
+        self.restart_files = None      # fichiers à rouvrir si un redémarrage est demandé
         self.tools = {}
         self.acts = {}
         self.act_icons = {}
@@ -619,28 +621,28 @@ class MainWindow(QMainWindow):
         self.tool_factories = {}
         A, T = self.act, self.tool_act
 
-        A("open", "Ouvrir", "open", self.open_dialog, "Ctrl+O")
-        A("save", "Enregistrer", "save", self.save, "Ctrl+S")
-        A("saveas", "Enregistrer\nsous", "saveas", self.save_as, "Ctrl+Shift+S")
-        A("print", "Imprimer", "print", self.print_doc, "Ctrl+P")
-        A("close", "Fermer", "close", lambda: self.close_tab(self.docs.currentIndex()), "Ctrl+W")
-        A("undo", "Annuler", "undo", self.undo, "Ctrl+Z")
-        A("redo", "Rétablir", "redo", self.redo, "Ctrl+Y")
-        A("zoomin", "Zoom +", "zoomin", lambda: self.zoom_by(1.2), "Ctrl++")
-        A("zoomout", "Zoom −", "zoomout", lambda: self.zoom_by(1 / 1.2), "Ctrl+-")
-        A("fitwidth", "Largeur", "fitwidth", lambda: self.current_view() and self.current_view().fit_width(), "Ctrl+1")
-        A("fitpage", "Page\nentière", "fitpage", lambda: self.current_view() and self.current_view().fit_page(), "Ctrl+0")
-        A("find", "Rechercher", "search", self.focus_search, "Ctrl+F")
-        A("props", "Propriétés", "properties", self.properties, "Ctrl+D")
-        T("hand", "Main", "hand", lambda: HandTool(self), "H")
-        T("select", "Sélection", "select", lambda: SelectTool(self), "V",
-          tip="Sélectionner, déplacer (glisser), modifier (double-clic) ou supprimer (Suppr) une annotation")
-        T("textsel", "Sélection\ndu texte", "textselect", lambda: TextSelectTool(self), "T",
-          tip="Glisser sur le texte pour le copier")
+        A("open", L("Ouvrir"), "open", self.open_dialog, "Ctrl+O")
+        A("save", L("Enregistrer"), "save", self.save, "Ctrl+S")
+        A("saveas", L("Enregistrer\nsous"), "saveas", self.save_as, "Ctrl+Shift+S")
+        A("print", L("Imprimer"), "print", self.print_doc, "Ctrl+P")
+        A("close", L("Fermer"), "close", lambda: self.close_tab(self.docs.currentIndex()), "Ctrl+W")
+        A("undo", L("Annuler##défaire"), "undo", self.undo, "Ctrl+Z")
+        A("redo", L("Rétablir"), "redo", self.redo, "Ctrl+Y")
+        A("zoomin", L("Zoom +"), "zoomin", lambda: self.zoom_by(1.2), "Ctrl++")
+        A("zoomout", L("Zoom −"), "zoomout", lambda: self.zoom_by(1 / 1.2), "Ctrl+-")
+        A("fitwidth", L("Largeur"), "fitwidth", lambda: self.current_view() and self.current_view().fit_width(), "Ctrl+1")
+        A("fitpage", L("Page\nentière"), "fitpage", lambda: self.current_view() and self.current_view().fit_page(), "Ctrl+0")
+        A("find", L("Rechercher"), "search", self.focus_search, "Ctrl+F")
+        A("props", L("Propriétés"), "properties", self.properties, "Ctrl+D")
+        T("hand", L("Main"), "hand", lambda: HandTool(self), "H")
+        T("select", L("Sélection"), "select", lambda: SelectTool(self), "V",
+          tip=L("Sélectionner, déplacer (glisser), modifier (double-clic) ou supprimer (Suppr) une annotation"))
+        T("textsel", L("Sélection\ndu texte"), "textselect", lambda: TextSelectTool(self), "T",
+          tip=L("Glisser sur le texte pour le copier"))
 
-        tb = self._bar("Accueil")
-        A("saveprot", "Enregistrer\nprotégé", "lock", self.encrypt,
-          tip="Enregistrer une copie protégée contre la modification")
+        tb = self._bar(L("Accueil"))
+        A("saveprot", L("Enregistrer\nprotégé"), "lock", self.encrypt,
+          tip=L("Enregistrer une copie protégée contre la modification"))
         for k in ("open", "save", "saveas", "saveprot", "print"):
             tb.addAction(self.acts[k])
         tb.addSeparator()
@@ -653,29 +655,29 @@ class MainWindow(QMainWindow):
         for k in ("zoomout", "zoomin", "fitwidth", "fitpage", "find", "props"):
             tb.addAction(self.acts[k])
         tb.addSeparator()
-        A("topdf", "Créer\nun PDF", "add", self.create_pdf)
-        A("merge", "Fusionner", "merge", self.merge)
+        A("topdf", L("Créer\nun PDF"), "add", self.create_pdf)
+        A("merge", L("Fusionner"), "merge", self.merge)
         tb.addAction(self.acts["topdf"])
         tb.addAction(self.acts["merge"])
 
         # Modifier
-        T("edittext", "Modifier\nle texte", "edit", lambda: EditTextTool(self), "E",
-          tip="Cliquer sur une ligne du PDF pour la réécrire")
-        T("addtext", "Ajouter\ndu texte", "text", lambda: AddTextTool(self), "X")
-        T("image", "Image", "image", lambda: ImageTool(self), tip="Cliquer ou tracer un cadre puis choisir l'image")
-        T("link", "Lien", "link", lambda: LinkTool(self))
-        T("whiteout", "Masquer\n(blanc)", "eraser", lambda: WhiteoutTool(self),
-          tip="Recouvrir une zone de blanc. Attention : le contenu reste présent dessous "
-              "(copiable) ; pour le supprimer vraiment, utilise « Caviarder ».")
-        T("redact", "Caviarder", "redact", lambda: RedactTool(self),
-          tip="Marquer une zone à supprimer définitivement")
-        A("applyredact", "Appliquer le\ncaviardage", "check", self.apply_redactions)
-        A("redactsearch", "Caviarder\nune recherche", "search", self.redact_search)
-        T("crop", "Recadrer", "crop", lambda: CropTool(self))
-        A("watermark", "Filigrane", "watermark", self.watermark)
-        A("numbers", "Numéros\nde page", "numbers", self.header_footer)
-        A("flatten", "Aplatir les\nannotations", "flatten", self.flatten)
-        tb = self._bar("Modifier")
+        T("edittext", L("Modifier\nle texte"), "edit", lambda: EditTextTool(self), "E",
+          tip=L("Cliquer sur une ligne du PDF pour la réécrire"))
+        T("addtext", L("Ajouter\ndu texte"), "text", lambda: AddTextTool(self), "X")
+        T("image", L("Image"), "image", lambda: ImageTool(self), tip=L("Cliquer ou tracer un cadre puis choisir l'image"))
+        T("link", L("Lien"), "link", lambda: LinkTool(self))
+        T("whiteout", L("Masquer\n(blanc)"), "eraser", lambda: WhiteoutTool(self),
+          tip=L("Recouvrir une zone de blanc. Attention : le contenu reste présent dessous "
+              "(copiable) ; pour le supprimer vraiment, utilise « Caviarder »."))
+        T("redact", L("Caviarder"), "redact", lambda: RedactTool(self),
+          tip=L("Marquer une zone à supprimer définitivement"))
+        A("applyredact", L("Appliquer le\ncaviardage"), "check", self.apply_redactions)
+        A("redactsearch", L("Caviarder\nune recherche"), "search", self.redact_search)
+        T("crop", L("Recadrer"), "crop", lambda: CropTool(self))
+        A("watermark", L("Filigrane"), "watermark", self.watermark)
+        A("numbers", L("Numéros\nde page"), "numbers", self.header_footer)
+        A("flatten", L("Aplatir les\nannotations"), "flatten", self.flatten)
+        tb = self._bar(L("Modifier"))
         for k in ("edittext", "addtext", "image", "link"):
             tb.addAction(self.acts[k])
         tb.addSeparator()
@@ -686,17 +688,17 @@ class MainWindow(QMainWindow):
             tb.addAction(self.acts[k])
 
         # Commenter
-        T("highlight", "Surligner", "highlight", lambda: MarkupTool(self, "highlight"), "U")
-        T("underline", "Souligner", "underline", lambda: MarkupTool(self, "underline"))
-        T("strike", "Barrer", "strike", lambda: MarkupTool(self, "strikeout"))
-        T("note", "Note", "note", lambda: NoteTool(self), "N")
-        T("ink", "Dessin\nlibre", "ink", lambda: InkTool(self), "D")
-        T("rect", "Rectangle", "rect", lambda: ShapeTool(self, "rect"))
-        T("circle", "Ellipse", "circle", lambda: ShapeTool(self, "circle"))
-        T("line", "Ligne", "line", lambda: ShapeTool(self, "line"))
-        T("arrow", "Flèche", "arrow", lambda: ShapeTool(self, "arrow"))
-        T("stamp", "Tampon", "stamp", lambda: StampTool(self))
-        tb = self._bar("Commenter")
+        T("highlight", L("Surligner"), "highlight", lambda: MarkupTool(self, "highlight"), "U")
+        T("underline", L("Souligner"), "underline", lambda: MarkupTool(self, "underline"))
+        T("strike", L("Barrer"), "strike", lambda: MarkupTool(self, "strikeout"))
+        T("note", L("Note"), "note", lambda: NoteTool(self), "N")
+        T("ink", L("Dessin\nlibre"), "ink", lambda: InkTool(self), "D")
+        T("rect", L("Rectangle"), "rect", lambda: ShapeTool(self, "rect"))
+        T("circle", L("Ellipse"), "circle", lambda: ShapeTool(self, "circle"))
+        T("line", L("Ligne"), "line", lambda: ShapeTool(self, "line"))
+        T("arrow", L("Flèche"), "arrow", lambda: ShapeTool(self, "arrow"))
+        T("stamp", L("Tampon"), "stamp", lambda: StampTool(self))
+        tb = self._bar(L("Commenter"))
         for k in ("highlight", "underline", "strike", "note"):
             tb.addAction(self.acts[k])
         tb.addSeparator()
@@ -706,21 +708,21 @@ class MainWindow(QMainWindow):
         tb.addWidget(self._style_widget())
 
         # Remplir et signer
-        T("fill", "Remplir les\nchamps", "field", lambda: FormFillTool(self), "F")
-        T("check", "Coche", "check", lambda: SymbolTool(self, "check"))
-        T("cross", "Croix", "cross", lambda: SymbolTool(self, "cross"))
-        T("dot", "Point", "checkbox", lambda: SymbolTool(self, "dot"))
-        T("date", "Date", "date", lambda: SymbolTool(self, "date"))
-        A("sign", "Signer", "signature", self.sign, "Ctrl+Shift+G")
-        A("f_auto", "Détecter\nles champs", "field", self.detect_fields,
-          tip="Transformer un PDF sans champs en formulaire à remplir")
-        T("f_text", "Champ\ntexte", "field", lambda: FieldCreateTool(self, "text"))
-        T("f_check", "Champ\ncase", "checkbox", lambda: FieldCreateTool(self, "check"))
-        T("f_combo", "Champ\nliste", "numbers", lambda: FieldCreateTool(self, "combo"))
-        T("f_sig", "Champ\nsignature", "signature", lambda: FieldCreateTool(self, "sig"))
-        A("resetform", "Réinitialiser\nle formulaire", "undo", self.reset_form)
-        A("flattenform", "Aplatir le\nformulaire", "flatten", self.flatten)
-        tb = self._bar("Remplir et signer")
+        T("fill", L("Remplir les\nchamps"), "field", lambda: FormFillTool(self), "F")
+        T("check", L("Coche"), "check", lambda: SymbolTool(self, "check"))
+        T("cross", L("Croix"), "cross", lambda: SymbolTool(self, "cross"))
+        T("dot", L("Point"), "checkbox", lambda: SymbolTool(self, "dot"))
+        T("date", L("Date"), "date", lambda: SymbolTool(self, "date"))
+        A("sign", L("Signer"), "signature", self.sign, "Ctrl+Shift+G")
+        A("f_auto", L("Détecter\nles champs"), "field", self.detect_fields,
+          tip=L("Transformer un PDF sans champs en formulaire à remplir"))
+        T("f_text", L("Champ\ntexte"), "field", lambda: FieldCreateTool(self, "text"))
+        T("f_check", L("Champ\ncase"), "checkbox", lambda: FieldCreateTool(self, "check"))
+        T("f_combo", L("Champ\nliste"), "numbers", lambda: FieldCreateTool(self, "combo"))
+        T("f_sig", L("Champ\nsignature"), "signature", lambda: FieldCreateTool(self, "sig"))
+        A("resetform", L("Réinitialiser\nle formulaire"), "undo", self.reset_form)
+        A("flattenform", L("Aplatir le\nformulaire"), "flatten", self.flatten)
+        tb = self._bar(L("Remplir et signer"))
         for k in ("fill", "addtext", "check", "cross", "dot", "date"):
             tb.addAction(self.acts[k])
         tb.addSeparator()
@@ -730,17 +732,17 @@ class MainWindow(QMainWindow):
             tb.addAction(self.acts[k])
 
         # Pages
-        A("rot_left", "Pivoter à\ngauche", "rotateleft", lambda: self.rotate(-90), "Ctrl+Shift+-")
-        A("rot_right", "Pivoter à\ndroite", "rotate", lambda: self.rotate(90), "Ctrl+Shift++")
-        A("delete", "Supprimer", "delete", self.delete_pages)
-        A("dup", "Dupliquer", "duplicate", self.duplicate_pages)
-        A("extract", "Extraire", "extract", self.extract_pages)
-        A("blank", "Page\nvierge", "page", self.insert_blank)
-        A("insert_file", "Insérer un\nfichier", "insert", self.insert_file)
-        A("split", "Fractionner", "split", self.split)
-        A("a4", "Tout au\nformat A4", "fitpage", self.to_a4)
-        A("reverse", "Inverser\nl'ordre", "convert", self.reverse)
-        tb = self._bar("Pages")
+        A("rot_left", L("Pivoter à\ngauche"), "rotateleft", lambda: self.rotate(-90), "Ctrl+Shift+-")
+        A("rot_right", L("Pivoter à\ndroite"), "rotate", lambda: self.rotate(90), "Ctrl+Shift++")
+        A("delete", L("Supprimer"), "delete", self.delete_pages)
+        A("dup", L("Dupliquer"), "duplicate", self.duplicate_pages)
+        A("extract", L("Extraire"), "extract", self.extract_pages)
+        A("blank", L("Page\nvierge"), "page", self.insert_blank)
+        A("insert_file", L("Insérer un\nfichier"), "insert", self.insert_file)
+        A("split", L("Fractionner"), "split", self.split)
+        A("a4", L("Tout au\nformat A4"), "fitpage", self.to_a4)
+        A("reverse", L("Inverser\nl'ordre"), "convert", self.reverse)
+        tb = self._bar(L("Pages"))
         for k in ("rot_left", "rot_right", "delete", "dup", "extract"):
             tb.addAction(self.acts[k])
         tb.addSeparator()
@@ -751,32 +753,32 @@ class MainWindow(QMainWindow):
             tb.addAction(self.acts[k])
 
         # Convertir
-        A("to_word", "Word", "word", lambda: self.convert("docx"))
-        A("to_excel", "Excel", "numbers", lambda: self.convert("xlsx"))
-        A("to_pptx", "PowerPoint", "image", lambda: self.convert("pptx"))
-        A("to_img", "Images", "image", self.export_images)
-        A("to_txt", "Texte", "text", lambda: self.convert("txt"))
+        A("to_word", L("Word"), "word", lambda: self.convert("docx"))
+        A("to_excel", L("Excel"), "numbers", lambda: self.convert("xlsx"))
+        A("to_pptx", L("PowerPoint"), "image", lambda: self.convert("pptx"))
+        A("to_img", L("Images"), "image", self.export_images)
+        A("to_txt", L("Texte"), "text", lambda: self.convert("txt"))
         A("to_html", "HTML", "doc", lambda: self.convert("html"))
-        A("to_md", "Markdown", "doc", lambda: self.convert("md"))
-        A("ocr", "OCR\n(texte des scans)", "ocr", self.ocr)
-        tb = self._bar("Convertir")
-        lbl = QLabel("  PDF vers :  ")
+        A("to_md", L("Markdown"), "doc", lambda: self.convert("md"))
+        A("ocr", L("OCR\n(texte des scans)"), "ocr", self.ocr)
+        tb = self._bar(L("Convertir"))
+        lbl = QLabel(L("  PDF vers :  "))
         tb.addWidget(lbl)
         for k in ("to_word", "to_excel", "to_pptx", "to_img", "to_txt", "to_html", "to_md"):
             tb.addAction(self.acts[k])
         tb.addSeparator()
-        tb.addWidget(QLabel("  Vers PDF :  "))
+        tb.addWidget(QLabel(L("  Vers PDF :  ")))
         tb.addAction(self.acts["topdf"])
         tb.addSeparator()
         tb.addAction(self.acts["ocr"])
 
         # Protéger
-        A("encrypt", "Interdire la\nmodification", "lock", self.encrypt,
-          tip="Enregistrer une copie protégée contre la modification (mot de passe d'ouverture facultatif)")
-        A("decrypt", "Retirer la\nprotection", "unlock", self.decrypt)
-        A("compress", "Réduire\nla taille", "compress", self.compress)
-        A("meta", "Propriétés", "properties", self.properties)
-        tb = self._bar("Protéger")
+        A("encrypt", L("Interdire la\nmodification"), "lock", self.encrypt,
+          tip=L("Enregistrer une copie protégée contre la modification (mot de passe d'ouverture facultatif)"))
+        A("decrypt", L("Retirer la\nprotection"), "unlock", self.decrypt)
+        A("compress", L("Réduire\nla taille"), "compress", self.compress)
+        A("meta", L("Propriétés"), "properties", self.properties)
+        tb = self._bar(L("Protéger"))
         for k in ("encrypt", "decrypt"):
             tb.addAction(self.acts[k])
         tb.addSeparator()
@@ -789,42 +791,52 @@ class MainWindow(QMainWindow):
         # Aide
         # Paramètres
         st = self.settings
-        A("night", "Mode nuit", "moon", lambda c: self.set_dark(c), "Ctrl+Shift+N", checkable=True)
+        A("night", L("Mode nuit"), "moon", lambda c: self.set_dark(c), "Ctrl+Shift+N", checkable=True)
         self.acts["night"].setChecked(self.dark)
-        A("invert", "Pages\nsombres", "contrast", lambda c: self.set_invert(c), checkable=True,
-          tip="Afficher les pages en négatif pour lire dans le noir (le fichier n'est pas modifié)")
+        A("invert", L("Pages\nsombres"), "contrast", lambda c: self.set_invert(c), checkable=True,
+          tip=L("Afficher les pages en négatif pour lire dans le noir (le fichier n'est pas modifié)"))
         self.acts["invert"].setChecked(st.value("invert", False, type=bool))
-        A("restore", "Rouvrir la\nsession", "history", lambda c: st.setValue("restore", c), checkable=True,
-          tip="Rouvrir au démarrage les documents ouverts à la fermeture")
+        A("restore", L("Rouvrir la\nsession"), "history", lambda c: st.setValue("restore", c), checkable=True,
+          tip=L("Rouvrir au démarrage les documents ouverts à la fermeture"))
         self.acts["restore"].setChecked(st.value("restore", False, type=bool))
-        A("author", "Nom de\nl'auteur", "edit", self.set_author)
-        A("sigfolder", "Dossier des\nsignatures", "folder", self.open_sig_folder)
-        A("openwith", "Intégrer à\nWindows", "windows", self.register_open_with,
-          tip="Menu Démarrer, « Ouvrir avec », Applications par défaut")
-        A("update", "Mises à\njour", "sync", lambda: self.check_updates(silent=False))
-        A("autoupdate", "Vérifier au\ndémarrage", "check", lambda c: st.setValue("autoupdate", c), checkable=True)
+        A("author", L("Nom de\nl'auteur"), "edit", self.set_author)
+        A("sigfolder", L("Dossier des\nsignatures"), "folder", self.open_sig_folder)
+        A("openwith", L("Intégrer à\nWindows"), "windows", self.register_open_with,
+          tip=L("Menu Démarrer, « Ouvrir avec », Applications par défaut"))
+        A("update", L("Mises à\njour"), "sync", lambda: self.check_updates(silent=False))
+        A("autoupdate", L("Vérifier au\ndémarrage"), "check", lambda c: st.setValue("autoupdate", c), checkable=True)
         self.acts["autoupdate"].setChecked(st.value("autoupdate", True, type=bool))
-        A("about", "À propos", "info", self.about)
-        A("guide", "Mode\nd'emploi", "help", self.show_guide, "F1")
-        tb = self._bar("Paramètres")
+        A("about", L("À propos"), "info", self.about)
+        A("guide", L("Mode\nd'emploi"), "help", self.show_guide, "F1")
+        tb = self._bar(L("Paramètres"))
         tb.addAction(self.acts["guide"])
         tb.addSeparator()
         for k in ("night", "invert"):
             tb.addAction(self.acts[k])
         tb.addSeparator()
-        tb.addWidget(QLabel("  Zoom à l'ouverture  "))
+        tb.addWidget(QLabel(L("  Zoom à l'ouverture  ")))
         self.zoom_default = QComboBox()
-        self.zoom_default.addItems(["Largeur", "Page entière", "100 %"])
-        self.zoom_default.setCurrentText(st.value("zoom_default", "Largeur"))
-        self.zoom_default.currentTextChanged.connect(lambda t: st.setValue("zoom_default", t))
+        for z in ("Largeur", "Page entière", "100 %"):
+            self.zoom_default.addItem(L(z), z)   # valeur enregistrée en français, quelle que soit la langue
+        self.zoom_default.setCurrentIndex(max(0, self.zoom_default.findData(st.value("zoom_default", "Largeur"))))
+        self.zoom_default.currentIndexChanged.connect(
+            lambda: st.setValue("zoom_default", self.zoom_default.currentData()))
         tb.addWidget(self.zoom_default)
+        tb.addSeparator()
+        tb.addWidget(QLabel("Langue / Language "))
+        self.lang_box = QComboBox()
+        for code, name in LANGS.items():
+            self.lang_box.addItem(name, code)
+        self.lang_box.setCurrentIndex(self.lang_box.findData(LANG))
+        self.lang_box.activated.connect(lambda: self.change_lang(self.lang_box.currentData()))
+        tb.addWidget(self.lang_box)
         for k in ("restore", "author", "sigfolder"):
             tb.addAction(self.acts[k])
         tb.addSeparator()
         for k in ("openwith", "update", "autoupdate", "about"):
             tb.addAction(self.acts[k])
 
-        self.act("esc", "Échap", None, lambda: self.set_tool("hand"), "Esc")
+        self.act("esc", L("Échap"), None, lambda: self.set_tool("hand"), "Esc")
         self.ribbon.setDocumentMode(True)
 
     def _style_widget(self):
@@ -840,11 +852,11 @@ class MainWindow(QMainWindow):
         h.changed.connect(lambda v: self.style.update(hl_color=v))
         f = ColorButton(None, allow_none=True)
         f.changed.connect(lambda v: self.style.update(fill=v))
-        row1.addWidget(QLabel("Trait"))
+        row1.addWidget(QLabel(L("Trait")))
         row1.addWidget(c)
-        row1.addWidget(QLabel("Surlign."))
+        row1.addWidget(QLabel(L("Surlign.")))
         row1.addWidget(h)
-        row1.addWidget(QLabel("Fond"))
+        row1.addWidget(QLabel(L("Fond")))
         row1.addWidget(f)
         ws = QDoubleSpinBox()
         ws.setRange(0.5, 20)
@@ -857,9 +869,9 @@ class MainWindow(QMainWindow):
         op.setValue(100)
         op.setSuffix(" %")
         op.valueChanged.connect(lambda v: self.style.update(opacity=v / 100))
-        row2.addWidget(QLabel("Épaisseur"))
+        row2.addWidget(QLabel(L("Épaisseur")))
         row2.addWidget(ws)
-        row2.addWidget(QLabel("Opacité"))
+        row2.addWidget(QLabel(L("Opacité")))
         row2.addWidget(op)
         col.addLayout(row1)
         col.addLayout(row2)
@@ -881,11 +893,11 @@ class MainWindow(QMainWindow):
         self.comments = CommentPanel(self)
         self.fields = FieldPanel(self)
         self.searchp = SearchPanel(self)
-        self.side.addTab(self.thumbs, "Pages")
-        self.side.addTab(self.bookmarks, "Signets")
-        self.side.addTab(self.comments, "Commentaires")
-        self.side.addTab(self.fields, "Formulaire")
-        self.side.addTab(self.searchp, "Recherche")
+        self.side.addTab(self.thumbs, L("Pages"))
+        self.side.addTab(self.bookmarks, L("Signets"))
+        self.side.addTab(self.comments, L("Commentaires"))
+        self.side.addTab(self.fields, L("Formulaire"))
+        self.side.addTab(self.searchp, L("Recherche"))
         self.side.setMinimumWidth(180)
 
         self.docs = QTabWidget()
@@ -913,17 +925,17 @@ class MainWindow(QMainWindow):
         w.setObjectName("welcome")
         v = QVBoxLayout(w)
         v.addStretch()
-        t = QLabel(f"<h1 style='color:#c62828'>{APP_NAME}</h1>"
-                   "<p style='color:#555'>Ouvrir, modifier, remplir, signer et convertir vos PDF.<br>"
-                   "Glissez-déposez un fichier ici.</p>")
+        t = QLabel(L("<h1 style='color:#c62828'>{0}</h1><p style='color:#555'>Ouvrir, modifier, remplir, "
+                     "signer et convertir vos PDF.<br>Glissez-déposez un fichier ici.</p>",
+                     APP_NAME))
         t.setAlignment(Qt.AlignCenter)
         v.addWidget(t)
         hb = QHBoxLayout()
         hb.addStretch()
-        for txt, fn, ico in (("Ouvrir un fichier", self.open_dialog, "open"),
-                             ("Créer un PDF", self.create_pdf, "add"),
-                             ("Fusionner des PDF", self.merge, "merge"),
-                             ("Mode d'emploi", lambda: self.show_guide(), "help")):
+        for txt, fn, ico in ((L("Ouvrir un fichier"), self.open_dialog, "open"),
+                             (L("Créer un PDF"), self.create_pdf, "add"),
+                             (L("Fusionner des PDF"), self.merge, "merge"),
+                             (L("Mode d'emploi"), lambda: self.show_guide(), "help")):
             b = QPushButton(icon(ico), "  " + txt)
             b.setIconSize(QSize(22, 22))
             b.setMinimumHeight(44)
@@ -938,7 +950,7 @@ class MainWindow(QMainWindow):
         self.recent_list.setMaximumHeight(260)
         self.recent_list.itemActivated.connect(lambda it: self.open_file(it.data(Qt.UserRole)))
         self.recent_list.itemClicked.connect(lambda it: self.open_file(it.data(Qt.UserRole)))
-        rl = QLabel("<b>Fichiers récents</b>")
+        rl = QLabel(L("<b>Fichiers récents</b>"))
         rl.setAlignment(Qt.AlignCenter)
         v.addWidget(rl)
         h2 = QHBoxLayout()
@@ -1000,7 +1012,7 @@ class MainWindow(QMainWindow):
         return self.settings.value("author", os.environ.get("USERNAME", ""))
 
     def set_author(self):
-        t, ok = QInputDialog.getText(self, "Auteur", "Nom affiché sur tes commentaires :", text=self.author())
+        t, ok = QInputDialog.getText(self, L("Auteur"), L("Nom affiché sur tes commentaires :"), text=self.author())
         if ok:
             self.settings.setValue("author", t)
 
@@ -1021,7 +1033,7 @@ class MainWindow(QMainWindow):
     def need_doc(self):
         v = self.current_view()
         if not v:
-            QMessageBox.information(self, APP_NAME, "Ouvre d'abord un document.")
+            QMessageBox.information(self, APP_NAME, L("Ouvre d'abord un document."))
         else:
             v.cancel_inline(commit=True)   # imprimer ou convertir doit inclure la saisie en cours
         return v
@@ -1058,7 +1070,7 @@ class MainWindow(QMainWindow):
         self.searchp.edit.selectAll()
 
     def run_task(self, title, fn):
-        dlg = QProgressDialog(title, "Annuler", 0, 0, self)
+        dlg = QProgressDialog(title, L("Annuler"), 0, 0, self)
         dlg.setWindowTitle(APP_NAME)
         dlg.setWindowModality(Qt.WindowModal)
         dlg.setMinimumDuration(300)
@@ -1079,7 +1091,7 @@ class MainWindow(QMainWindow):
         dlg.close()
         if wk.error:
             if wk.error != "Annulé.":
-                QMessageBox.warning(self, APP_NAME, f"{title}\n\nErreur : {wk.error}")
+                QMessageBox.warning(self, APP_NAME, L("{0}\n\nErreur : {1}", title, wk.error))
             return None
         return wk.result
 
@@ -1098,14 +1110,15 @@ class MainWindow(QMainWindow):
             self.side.setCurrentWidget(self.fields)
         name = self.tools[key].name
         if name and key not in ("hand",):
-            self.status(f"Outil : {name}. Échap pour revenir à la main.", 0)
+            self.status(L("Outil : {0}. Échap pour revenir à la main.", name), 0)
         else:
             self.status("")
 
     def annot_selected(self, a):
         if a is not None:
-            self.status(f"{TYPE_FR.get(a.type[1], a.type[1])} sélectionné(e) — glisser pour déplacer, "
-                        "double-clic pour modifier, Suppr pour effacer.", 0)
+            self.status(L("{0} sélectionné(e) — glisser pour déplacer, double-clic pour modifier, Suppr pour "
+                          "effacer.",
+                          TYPE_FR.get(a.type[1], a.type[1])), 0)
 
     def edit_annot(self, idx, a):
         v = self.current_view()
@@ -1118,12 +1131,13 @@ class MainWindow(QMainWindow):
     def stamp_text(self):
         items = ["APPROUVÉ", "PAYÉ", "REÇU", "REFUSÉ", "CONFIDENTIEL", "URGENT", "COPIE", "BROUILLON",
                  "VU", "À TRAITER", "BON POUR ACCORD"]
-        t, ok = QInputDialog.getItem(self, "Tampon", "Texte du tampon (modifiable) :", items,
+        items = [L(i) for i in items]
+        t, ok = QInputDialog.getItem(self, L("Tampon"), L("Texte du tampon (modifiable) :"), items,
                                      0, True)
         if not ok or not t.strip():
             return None
         import datetime
-        if QMessageBox.question(self, "Tampon", "Ajouter la date et ton nom sous le tampon ?") == QMessageBox.Yes:
+        if QMessageBox.question(self, L("Tampon"), L("Ajouter la date et ton nom sous le tampon ?")) == QMessageBox.Yes:
             t = t.strip() + "\n" + datetime.date.today().strftime("%d/%m/%Y") + (
                 f" - {self.author()}" if self.author() else "")
         return t.strip()
@@ -1139,13 +1153,13 @@ class MainWindow(QMainWindow):
         self.tools["signature"] = SignatureTool(self, d.chosen)
         self.tool_factories["signature"] = lambda: SignatureTool(self, self.signature_png)
         if "signature" not in self.acts:
-            a = QAction("Signature", self)
+            a = QAction(L("Signature"), self)
             a.setCheckable(True)
             self.tool_group.addAction(a)
             self.acts["signature"] = a
         self.set_tool("signature")
-        self.status("Clique pour placer la signature (ou trace un cadre pour choisir sa taille). "
-                    "Échap pour terminer.", 0)
+        self.status(L("Clique pour placer la signature (ou trace un cadre pour choisir sa taille). "
+                    "Échap pour terminer."), 0)
 
     def fill_widget(self, view, idx, xref):
         pdf = view.pdf
@@ -1190,11 +1204,11 @@ class MainWindow(QMainWindow):
                             QTimer.singleShot(0, lambda: self.fill_widget(view, pno, xr))
                             break
             if w.field_flags & 1:   # lecture seule
-                self.status("Champ en lecture seule.")
+                self.status(L("Champ en lecture seule."))
                 return
-            if "signature" in (w.field_name or "").lower() and not w.field_value:
-                b = QMessageBox.question(self, "Champ de signature",
-                                         "Apposer ta signature dans ce champ ?\n(Non = saisir du texte)",
+            if autofields.SIGN.search(w.field_name or "") and not w.field_value:
+                b = QMessageBox.question(self, L("Champ de signature"),
+                                         L("Apposer ta signature dans ce champ ?\n(Non = saisir du texte)"),
                                          QMessageBox.Yes | QMessageBox.No | QMessageBox.Cancel)
                 if b == QMessageBox.Cancel:
                     return
@@ -1218,7 +1232,7 @@ class MainWindow(QMainWindow):
         elif t in (pymupdf.PDF_WIDGET_TYPE_COMBOBOX, pymupdf.PDF_WIDGET_TYPE_LISTBOX):
             vals = [c[1] if isinstance(c, (list, tuple)) else c for c in (w.choice_values or [])]
             cur = vals.index(w.field_value) if w.field_value in vals else 0
-            v, ok = QInputDialog.getItem(self, w.field_name or "Choix", "Valeur :", vals, cur,
+            v, ok = QInputDialog.getItem(self, w.field_name or L("Choix"), L("Valeur :"), vals, cur,
                                          t == pymupdf.PDF_WIDGET_TYPE_COMBOBOX and bool(w.field_flags & (1 << 18)))
             if ok:
                 pdf.snapshot()
@@ -1246,11 +1260,11 @@ class MainWindow(QMainWindow):
         insert_png(pdf, idx, rect, png, snapshot=False)
         self.after_edit(view, [idx])
         self.fields.load(pdf)
-        self.status("Signature apposée dans le champ (Ctrl+Z pour annuler).")
+        self.status(L("Signature apposée dans le champ (Ctrl+Z pour annuler)."))
 
     # ---------- documents ----------
     def open_dialog(self):
-        files, _ = QFileDialog.getOpenFileNames(self, "Ouvrir", self.last_dir(), FILTER_OPEN)
+        files, _ = QFileDialog.getOpenFileNames(self, L("Ouvrir"), self.last_dir(), FILTER_OPEN)
         for f in files:
             self.open_file(f)
 
@@ -1262,21 +1276,21 @@ class MainWindow(QMainWindow):
                 self.docs.setCurrentIndex(i)
                 return
         if not os.path.exists(path):
-            QMessageBox.warning(self, APP_NAME, f"Fichier introuvable :\n{path}")
+            QMessageBox.warning(self, APP_NAME, L("Fichier introuvable :\n{0}", path))
             self.remove_recent(path)
             return
         try:
             pdf = PdfDoc(path)
         except Exception as e:
-            QMessageBox.warning(self, APP_NAME, f"Impossible d'ouvrir le fichier :\n{e}")
+            QMessageBox.warning(self, APP_NAME, L("Impossible d'ouvrir le fichier :\n{0}", e))
             return
         while pdf.needs_pass:
-            pwd, ok = QInputDialog.getText(self, "Document protégé",
-                                           f"Mot de passe pour {os.path.basename(path)} :", QLineEdit.Password)
+            pwd, ok = QInputDialog.getText(self, L("Document protégé"),
+                                           L("Mot de passe pour {0} :", os.path.basename(path)), QLineEdit.Password)
             if not ok:
                 return
             if not pdf.authenticate(pwd):
-                QMessageBox.warning(self, APP_NAME, "Mot de passe incorrect.")
+                QMessageBox.warning(self, APP_NAME, L("Mot de passe incorrect."))
         self.remember_dir(path)
         if pdf.path:
             self.add_recent(path)
@@ -1298,7 +1312,7 @@ class MainWindow(QMainWindow):
         self.set_tool(key if key in self.tools or key in self.tool_factories else "hand")
         v.invert = self.acts["invert"].isChecked()
         v.setBackgroundBrush(QColor(theme.VIEW_BG[self.dark]))
-        zd = self.zoom_default.currentText()
+        zd = self.zoom_default.currentData()
         # fixé tout de suite : la fenêtre peut encore changer de taille juste après (double-clic dans Windows)
         v.fit_mode = {"Largeur": "width", "Page entière": "page"}.get(zd)
         if v.fit_mode is None:
@@ -1306,8 +1320,8 @@ class MainWindow(QMainWindow):
             v.verticalScrollBar().setValue(0)
         QTimer.singleShot(0, v.refit)
         if pdf.doc.is_form_pdf:
-            self.status("Formulaire : clique dans une zone à remplir pour écrire (Tab = champ suivant, "
-                        "Entrée = valider).", 15000)
+            self.status(L("Formulaire : clique dans une zone à remplir pour écrire (Tab = champ suivant, "
+                        "Entrée = valider)."), 15000)
 
     def tab_changed(self, i):
         v = self.current_view()
@@ -1410,7 +1424,7 @@ class MainWindow(QMainWindow):
         if not v:
             return False
         start = v.pdf.path or os.path.join(self.last_dir(), v.pdf.title)
-        fn, _ = QFileDialog.getSaveFileName(self, "Enregistrer sous", start, "PDF (*.pdf)")
+        fn, _ = QFileDialog.getSaveFileName(self, L("Enregistrer sous"), start, "PDF (*.pdf)")
         if not fn:
             return False
         if not fn.lower().endswith(".pdf"):
@@ -1420,23 +1434,24 @@ class MainWindow(QMainWindow):
     def _save_to(self, v, fn, **kw):
         v.cancel_inline(commit=True)
         if v.pdf.protection_lost and "encryption" not in kw:
-            if QMessageBox.question(self, APP_NAME, "Ce PDF était protégé, mais la dernière opération (OCR, "
+            if QMessageBox.question(self, APP_NAME, L("Ce PDF était protégé, mais la dernière opération (OCR, "
                                     "compression ou format A4) a retiré sa protection.\n\nL'enregistrer sans "
-                                    "protection ?\n(Pour le protéger : onglet Protéger)",
+                                    "protection ?\n(Pour le protéger : onglet Protéger)"),
                                     QMessageBox.Yes | QMessageBox.No, QMessageBox.No) != QMessageBox.Yes:
                 return False
             kw["encryption"] = pymupdf.PDF_ENCRYPT_NONE
         try:
             v.pdf.save(fn, **kw)
         except Exception as e:
-            QMessageBox.warning(self, APP_NAME, f"Échec de l'enregistrement :\n{e}\n\n"
-                                "Le fichier est peut-être ouvert dans un autre programme.")
+            QMessageBox.warning(self, APP_NAME, L("Échec de l'enregistrement :\n{0}\n\nLe fichier est peut-être ouvert dans un autre "
+                                                  "programme.",
+                                                  e))
             return False
         self.remember_dir(fn)
         self.add_recent(fn)
         self.docs.setTabToolTip(self.docs.indexOf(v), fn)
         self.update_state()
-        self.status(f"Enregistré : {fn}")
+        self.status(L("Enregistré : {0}", fn))
         return True
 
     def maybe_save(self, v):
@@ -1445,10 +1460,10 @@ class MainWindow(QMainWindow):
             return True
         # boutons nommés à la main : la traduction Qt ne couvre pas « Save / Discard »
         box = QMessageBox(QMessageBox.Question, APP_NAME,
-                          f"Enregistrer les modifications de « {v.pdf.title} » ?", parent=self)
-        save = box.addButton("Enregistrer", QMessageBox.AcceptRole)
-        drop = box.addButton("Ne pas enregistrer", QMessageBox.DestructiveRole)
-        box.addButton("Annuler", QMessageBox.RejectRole)
+                          L("Enregistrer les modifications de « {0} » ?", v.pdf.title), parent=self)
+        save = box.addButton(L("Enregistrer"), QMessageBox.AcceptRole)
+        drop = box.addButton(L("Ne pas enregistrer"), QMessageBox.DestructiveRole)
+        box.addButton(L("Annuler"), QMessageBox.RejectRole)
         box.setDefaultButton(save)
         box.exec()
         if box.clickedButton() is save:
@@ -1558,7 +1573,7 @@ class MainWindow(QMainWindow):
         dpi = min(300, pr.resolution())
         p = QPainter()
         if not p.begin(pr):
-            QMessageBox.warning(self, APP_NAME, "Impossible de démarrer l'impression.")
+            QMessageBox.warning(self, APP_NAME, L("Impossible de démarrer l'impression."))
             return
         from PySide6.QtCore import QRectF
         from PySide6.QtGui import QTransform
@@ -1584,8 +1599,8 @@ class MainWindow(QMainWindow):
         finally:
             p.end()
             QApplication.restoreOverrideCursor()
-        rv = {"none": "", "long": ", recto verso", "short": ", recto verso bord court"}[d.duplex()]
-        self.status(f"{len(pages)} page(s) × {d.v('copies')} envoyée(s) à {d.v('printer')}{rv}.")
+        rv = {"none": "", "long": L(", recto verso"), "short": L(", recto verso bord court")}[d.duplex()]
+        self.status(L("{0} page(s) × {1} envoyée(s) à {2}{3}.", len(pages), d.v('copies'), d.v('printer'), rv))
 
     # ---------- pages ----------
     def rotate(self, deg):
@@ -1605,10 +1620,9 @@ class MainWindow(QMainWindow):
             return
         pages = self.thumbs.selected_pages()
         if len(pages) >= v.pdf.doc.page_count:
-            QMessageBox.warning(self, APP_NAME, "Impossible de supprimer toutes les pages.")
+            QMessageBox.warning(self, APP_NAME, L("Impossible de supprimer toutes les pages."))
             return
-        if QMessageBox.question(self, APP_NAME, f"Supprimer {len(pages)} page(s) : "
-                                f"{', '.join(str(p + 1) for p in pages[:20])}{'…' if len(pages) > 20 else ''} ?") != QMessageBox.Yes:
+        if QMessageBox.question(self, APP_NAME, L("Supprimer {0} page(s) : {1}{2} ?", len(pages), ', '.join(str(p + 1) for p in pages[:20]), '…' if len(pages) > 20 else '')) != QMessageBox.Yes:
             return
         v.pdf.snapshot()
         v.pdf.doc.delete_pages(pages)
@@ -1630,7 +1644,7 @@ class MainWindow(QMainWindow):
             return
         sel = self.thumbs.selected_pages()
         default = ",".join(str(p + 1) for p in sel)
-        txt, ok = QInputDialog.getText(self, "Extraire des pages", "Pages à extraire (ex. 1-3,7) :", text=default)
+        txt, ok = QInputDialog.getText(self, L("Extraire des pages"), L("Pages à extraire (ex. 1-3,7) :"), text=default)
         if not ok:
             return
         try:
@@ -1642,13 +1656,13 @@ class MainWindow(QMainWindow):
         for i in pages:
             out.insert_pdf(v.pdf.doc, from_page=i, to_page=i)
         base = os.path.splitext(v.pdf.title)[0]
-        fn, _ = QFileDialog.getSaveFileName(self, "Enregistrer l'extrait",
+        fn, _ = QFileDialog.getSaveFileName(self, L("Enregistrer l'extrait"),
                                             os.path.join(self.last_dir(), f"{base}_extrait.pdf"), "PDF (*.pdf)")
         if not fn:
             return
         out.save(fn, garbage=3, deflate=True)
         out.close()
-        if QMessageBox.question(self, APP_NAME, "Extrait enregistré. L'ouvrir ?") == QMessageBox.Yes:
+        if QMessageBox.question(self, APP_NAME, L("Extrait enregistré. L'ouvrir ?")) == QMessageBox.Yes:
             self.open_file(fn)
 
     def insert_blank(self):
@@ -1673,8 +1687,8 @@ class MainWindow(QMainWindow):
         v = self.need_doc()
         if not v:
             return
-        fn, _ = QFileDialog.getOpenFileName(self, "Insérer un fichier", self.last_dir(),
-                                            FILTER_OPEN + ";;Office (*.docx *.doc *.xlsx *.xls *.pptx *.odt)")
+        fn, _ = QFileDialog.getOpenFileName(self, L("Insérer un fichier"), self.last_dir(),
+                                            FILTER_OPEN + L(";;Office (*.docx *.doc *.xlsx *.xls *.pptx *.odt)"))
         if not fn:
             return
         try:
@@ -1683,10 +1697,10 @@ class MainWindow(QMainWindow):
             QMessageBox.warning(self, APP_NAME, str(e))
             return
         if src.is_encrypted:
-            QMessageBox.warning(self, APP_NAME, "Ce fichier est protégé par mot de passe.")
+            QMessageBox.warning(self, APP_NAME, L("Ce fichier est protégé par mot de passe."))
             return
-        items = ["Après la page courante", "Avant la page courante", "À la fin", "Au début"]
-        where, ok = QInputDialog.getItem(self, "Insérer", f"{src.page_count} page(s) à insérer :", items, 0, False)
+        items = [L(i) for i in ("Après la page courante", "Avant la page courante", "À la fin", "Au début")]
+        where, ok = QInputDialog.getItem(self, L("Insérer"), L("{0} page(s) à insérer :", src.page_count), items, 0, False)
         if not ok:
             return
         cur = v.current_page()
@@ -1707,8 +1721,8 @@ class MainWindow(QMainWindow):
         v = self.need_doc()
         if not v:
             return
-        if QMessageBox.question(self, APP_NAME, "Mettre toutes les pages au format A4 ?\n"
-                                "(les annotations et champs de formulaire sont aplatis)") != QMessageBox.Yes:
+        if QMessageBox.question(self, APP_NAME, L("Mettre toutes les pages au format A4 ?\n"
+                                "(les annotations et champs de formulaire sont aplatis)")) != QMessageBox.Yes:
             return
         v.pdf.replace_doc(ops.to_a4(v.pdf.doc))
         self.after_structure(v, v.current_page())
@@ -1719,13 +1733,13 @@ class MainWindow(QMainWindow):
         if not d.exec() or len(d.files()) < 1:
             return
         files = d.files()
-        out = self.run_task("Fusion en cours…", lambda prog: ops.merge(files, prog))
+        out = self.run_task(L("Fusion en cours…"), lambda prog: ops.merge(files, prog))
         if out is None:
             return
-        pdf = PdfDoc(data=out.tobytes(garbage=3, deflate=True), title="Fusion.pdf")
+        pdf = PdfDoc(data=out.tobytes(garbage=3, deflate=True), title=L("Fusion.pdf"))
         pdf.modified = True
         self.add_view(pdf)
-        self.status(f"{len(files)} fichiers fusionnés ({pdf.doc.page_count} pages). Pense à enregistrer.")
+        self.status(L("{0} fichiers fusionnés ({1} pages). Pense à enregistrer.", len(files), pdf.doc.page_count))
 
     def split(self):
         v = self.need_doc()
@@ -1741,11 +1755,10 @@ class MainWindow(QMainWindow):
         def job(prog):
             doc = pymupdf.open("pdf", data)
             return ops.split(doc, d.v("mode"), d.v("n"), d.v("ranges"), d.v("folder"), base, prog)
-        outs = self.run_task("Fractionnement…", job)
+        outs = self.run_task(L("Fractionnement…"), job)
         if outs:
-            self.status(f"{len(outs)} fichiers créés.")
-            if QMessageBox.question(self, APP_NAME, f"{len(outs)} fichiers créés dans\n{d.v('folder')}\n\n"
-                                    "Ouvrir le dossier ?") == QMessageBox.Yes:
+            self.status(L("{0} fichiers créés.", len(outs)))
+            if QMessageBox.question(self, APP_NAME, L("{0} fichiers créés dans\n{1}\n\nOuvrir le dossier ?", len(outs), d.v('folder'))) == QMessageBox.Yes:
                 QDesktopServices.openUrl(QUrl.fromLocalFile(d.v("folder")))
 
     # ---------- modifier ----------
@@ -1755,24 +1768,25 @@ class MainWindow(QMainWindow):
             return
         n = sum(1 for p in v.pdf.doc for a in p.annots(types=[pymupdf.PDF_ANNOT_REDACT]))
         if not n:
-            QMessageBox.information(self, APP_NAME, "Aucune zone à caviarder. Utilise d'abord l'outil "
-                                    "« Caviarder » ou « Caviarder une recherche ».")
+            QMessageBox.information(self, APP_NAME, L("Aucune zone à caviarder. Utilise d'abord l'outil "
+                                    "« Caviarder » ou « Caviarder une recherche »."))
             return
-        if QMessageBox.question(self, APP_NAME, f"Appliquer {n} caviardage(s) ?\nLe texte, les images et "
-                                "dessins sous ces zones seront supprimés définitivement à l'enregistrement.") != QMessageBox.Yes:
+        if QMessageBox.question(self, APP_NAME, L("Appliquer {0} caviardage(s) ?\nLe texte, les images et dessins sous ces zones seront "
+                                                  "supprimés définitivement à l'enregistrement.",
+                                                  n)) != QMessageBox.Yes:
             return
         v.pdf.snapshot()
         for p in v.pdf.doc:
             p.apply_redactions()
         self.after_edit(v, None)
-        self.status(f"{n} zone(s) caviardée(s). Enregistre pour rendre la suppression définitive.")
+        self.status(L("{0} zone(s) caviardée(s). Enregistre pour rendre la suppression définitive.", n))
 
     def redact_search(self):
         v = self.need_doc()
         if not v:
             return
-        q, ok = QInputDialog.getText(self, "Caviarder une recherche",
-                                     "Texte à caviarder partout (nom, n° de compte…) :")
+        q, ok = QInputDialog.getText(self, L("Caviarder une recherche"),
+                                     L("Texte à caviarder partout (nom, n° de compte…) :"))
         if not ok or not q.strip():
             return
         v.pdf.snapshot()
@@ -1784,7 +1798,7 @@ class MainWindow(QMainWindow):
                 a.update()
                 n += 1
         self.after_edit(v, None)
-        self.status(f"{n} occurrence(s) marquée(s). Clique « Appliquer le caviardage » pour supprimer.")
+        self.status(L("{0} occurrence(s) marquée(s). Clique « Appliquer le caviardage » pour supprimer.", n))
 
     def watermark(self):
         v = self.need_doc()
@@ -1824,8 +1838,8 @@ class MainWindow(QMainWindow):
         v = self.need_doc()
         if not v:
             return
-        if QMessageBox.question(self, APP_NAME, "Aplatir les annotations et champs de formulaire ?\n"
-                                "Ils deviennent partie intégrante des pages et ne sont plus modifiables.") != QMessageBox.Yes:
+        if QMessageBox.question(self, APP_NAME, L("Aplatir les annotations et champs de formulaire ?\n"
+                                "Ils deviennent partie intégrante des pages et ne sont plus modifiables.")) != QMessageBox.Yes:
             return
         v.pdf.snapshot()
         v.pdf.doc.bake(annots=True, widgets=True)
@@ -1841,18 +1855,18 @@ class MainWindow(QMainWindow):
             doc = pymupdf.open("pdf", data)
             out = []
             for i in range(doc.page_count):
-                if prog(i, doc.page_count, f"page {i + 1}/{doc.page_count}") is False:
+                if prog(i, doc.page_count, L("page {0}", f"{i + 1}/{doc.page_count}")) is False:
                     raise ops.Cancelled()
                 out.append(autofields.detect(doc[i]))
             autofields.name_all(out, {(w.field_name or "").split(".")[0] for p in doc for w in p.widgets()})
             return out
-        found = self.run_task("Recherche des zones à remplir…", job)
+        found = self.run_task(L("Recherche des zones à remplir…"), job)
         if found is None:
             return
         if not any(found):
-            QMessageBox.information(self, APP_NAME, "Aucune zone à remplir trouvée (pointillés, lignes, cases ou "
+            QMessageBox.information(self, APP_NAME, L("Aucune zone à remplir trouvée (pointillés, lignes, cases ou "
                                     "cellules vides).\n\nTu peux tracer les champs à la main avec « Champ texte » "
-                                    "et « Champ case ».")
+                                    "et « Champ case »."))
             return
         d = FieldsPreview(self, v.pdf.doc, found, v.current_page())
         if not d.exec():
@@ -1861,8 +1875,7 @@ class MainWindow(QMainWindow):
         done = autofields.create(v.pdf.doc, found)
         self.after_edit(v, None)
         self.set_tool("fill")
-        self.status(f"{sum(done.values())} champ(s) créé(s). Clique dans une zone pour la remplir, "
-                    "Ctrl+Z pour tout annuler.", 15000)
+        self.status(L("{0} champ(s) créé(s). Clique dans une zone pour la remplir, Ctrl+Z pour tout annuler.", sum(done.values())), 15000)
 
     def reset_form(self):
         v = self.need_doc()
@@ -1884,7 +1897,7 @@ class MainWindow(QMainWindow):
     def _out_path(self, v, ext, label):
         base = os.path.splitext(v.pdf.title)[0]
         d = os.path.dirname(v.pdf.path) if v.pdf.path else self.last_dir()
-        fn, _ = QFileDialog.getSaveFileName(self, f"Exporter en {label}", os.path.join(d, f"{base}.{ext}"),
+        fn, _ = QFileDialog.getSaveFileName(self, L("Exporter en {0}", label), os.path.join(d, f"{base}.{ext}"),
                                             f"{label} (*.{ext})")
         if fn and not fn.lower().endswith("." + ext):
             fn += "." + ext
@@ -1894,8 +1907,8 @@ class MainWindow(QMainWindow):
         v = self.need_doc()
         if not v:
             return
-        label = {"docx": "Word", "xlsx": "Excel", "pptx": "PowerPoint", "txt": "Texte", "html": "HTML",
-                 "md": "Markdown"}[kind]
+        label = {"docx": L("Word"), "xlsx": L("Excel"), "pptx": L("PowerPoint"), "txt": L("Texte"), "html": "HTML",
+                 "md": L("Markdown")}[kind]
         fn = self._out_path(v, kind, label)
         if not fn:
             return
@@ -1917,16 +1930,16 @@ class MainWindow(QMainWindow):
             elif kind == "md":
                 ops.to_markdown(doc, fn)
             return True
-        res = self.run_task(f"Conversion en {label}…", job)
+        res = self.run_task(L("Conversion en {0}…", label), job)
         if res is None:
             return
         extra = ""
         if kind == "xlsx":
-            extra = f"\n{res} tableau(x) détecté(s)." if res else "\nAucun tableau détecté : texte exporté ligne par ligne."
+            extra = L("\n{0} tableau(x) détecté(s).", res) if res else L("\nAucun tableau détecté : texte exporté ligne par ligne.")
         # Excel lit lui-même les scans : l'avertissement ne concerne que les autres formats
         if kind != "xlsx" and not any(p.get_text().strip() for p in v.pdf.doc):
-            extra += "\n\nAttention : le document ne contient pas de texte (scan). Lance d'abord l'OCR."
-        if QMessageBox.question(self, APP_NAME, f"Fichier créé :\n{fn}{extra}\n\nL'ouvrir ?") == QMessageBox.Yes:
+            extra += L("\n\nAttention : le document ne contient pas de texte (scan). Lance d'abord l'OCR.")
+        if QMessageBox.question(self, APP_NAME, L("Fichier créé :\n{0}{1}\n\nL'ouvrir ?", fn, extra)) == QMessageBox.Yes:
             QDesktopServices.openUrl(QUrl.fromLocalFile(fn))
 
     def export_images(self):
@@ -1944,9 +1957,9 @@ class MainWindow(QMainWindow):
             return
         data = v.pdf.plain_bytes()
         base = os.path.splitext(v.pdf.title)[0]
-        outs = self.run_task("Export des images…", lambda prog: ops.export_images(
+        outs = self.run_task(L("Export des images…"), lambda prog: ops.export_images(
             pymupdf.open("pdf", data), pages, d.v("fmt"), d.v("dpi"), d.v("folder"), base, prog))
-        if outs and QMessageBox.question(self, APP_NAME, f"{len(outs)} image(s) créée(s). Ouvrir le dossier ?") == QMessageBox.Yes:
+        if outs and QMessageBox.question(self, APP_NAME, L("{0} image(s) créée(s). Ouvrir le dossier ?", len(outs))) == QMessageBox.Yes:
             QDesktopServices.openUrl(QUrl.fromLocalFile(d.v("folder")))
 
     def create_pdf(self):
@@ -1955,7 +1968,7 @@ class MainWindow(QMainWindow):
             return
         files = d.files()
         combine, a4 = d.combine.isChecked(), d.a4.isChecked()
-        res = self.run_task("Conversion en PDF…", lambda prog: [(f, x.tobytes()) for f, x in
+        res = self.run_task(L("Conversion en PDF…"), lambda prog: [(f, x.tobytes()) for f, x in
                                                                 ops.files_to_pdf(files, a4, prog)])
         if not res:
             return
@@ -1973,7 +1986,7 @@ class MainWindow(QMainWindow):
                 pdf = PdfDoc(data=data, title=os.path.splitext(os.path.basename(f))[0] + ".pdf")
                 pdf.modified = True
                 self.add_view(pdf)
-        self.status("PDF créé. Pense à l'enregistrer (Ctrl+S).")
+        self.status(L("PDF créé. Pense à l'enregistrer (Ctrl+S)."))
 
     def ocr(self):
         v = self.need_doc()
@@ -1989,17 +2002,17 @@ class MainWindow(QMainWindow):
             return
         data = v.pdf.plain_bytes()
         lang, dpi, skip = d.lang(), d.v("dpi"), d.v("skip")
-        res = self.run_task("Reconnaissance du texte…", lambda prog: ops.ocr(data, pages, lang, dpi, skip, prog))
+        res = self.run_task(L("Reconnaissance du texte…"), lambda prog: ops.ocr(data, pages, lang, dpi, skip, prog))
         if not res:
             return
         out, done = res
         if not done:
-            QMessageBox.information(self, APP_NAME, "Aucune page à traiter : elles contiennent déjà du texte.")
+            QMessageBox.information(self, APP_NAME, L("Aucune page à traiter : elles contiennent déjà du texte."))
             return
         v.pdf.snapshot()
         v.pdf._restore(out)
         self.after_structure(v, v.current_page())
-        self.status(f"OCR terminé sur {done} page(s). Le texte est maintenant sélectionnable.")
+        self.status(L("OCR terminé sur {0} page(s). Le texte est maintenant sélectionnable.", done))
 
     # ---------- protéger ----------
     def encrypt(self):
@@ -2021,8 +2034,8 @@ class MainWindow(QMainWindow):
         if d.v("form"):
             perm |= pymupdf.PDF_PERM_FORM
         base = os.path.splitext(v.pdf.title)[0]
-        start = os.path.join(os.path.dirname(v.pdf.path) if v.pdf.path else self.last_dir(), f"{base}_protégé.pdf")
-        fn, _ = QFileDialog.getSaveFileName(self, "Enregistrer le PDF protégé", start, "PDF (*.pdf)")
+        start = os.path.join(os.path.dirname(v.pdf.path) if v.pdf.path else self.last_dir(), L("{0}_protégé.pdf", base))
+        fn, _ = QFileDialog.getSaveFileName(self, L("Enregistrer le PDF protégé"), start, "PDF (*.pdf)")
         if not fn:
             return
         user = d.v("user")
@@ -2033,33 +2046,33 @@ class MainWindow(QMainWindow):
             with open(fn, "wb") as f:
                 f.write(data)
         except Exception as e:
-            QMessageBox.warning(self, APP_NAME, f"Échec : {e}")
+            QMessageBox.warning(self, APP_NAME, L("Échec : {0}", e))
             return
-        QMessageBox.information(self, APP_NAME, f"PDF protégé enregistré :\n{fn}\n\n"
-                                "Le document ouvert ici reste modifiable ; c'est le fichier enregistré "
-                                "qui est protégé.")
+        QMessageBox.information(self, APP_NAME, L("PDF protégé enregistré :\n{0}\n\nLe document ouvert ici reste modifiable ; c'est le "
+                                                  "fichier enregistré qui est protégé.",
+                                                  fn))
 
     def decrypt(self):
         v = self.need_doc()
         if not v:
             return
         if not v.pdf.protected:
-            QMessageBox.information(self, APP_NAME, "Ce document n'est pas protégé.")
+            QMessageBox.information(self, APP_NAME, L("Ce document n'est pas protégé."))
             return
         if v.pdf.encrypted and not v.pdf.doc.permissions & pymupdf.PDF_PERM_MODIFY:
-            pwd, ok = QInputDialog.getText(self, "Mot de passe propriétaire",
-                                           "Mot de passe propriétaire du document :", QLineEdit.Password)
+            pwd, ok = QInputDialog.getText(self, L("Mot de passe propriétaire"),
+                                           L("Mot de passe propriétaire du document :"), QLineEdit.Password)
             if not ok:
                 return
             if not v.pdf.is_owner_password(pwd):
-                QMessageBox.warning(self, APP_NAME, "Mot de passe incorrect.")
+                QMessageBox.warning(self, APP_NAME, L("Mot de passe incorrect."))
                 return
-        fn, _ = QFileDialog.getSaveFileName(self, "Enregistrer sans protection",
+        fn, _ = QFileDialog.getSaveFileName(self, L("Enregistrer sans protection"),
                                             v.pdf.path or os.path.join(self.last_dir(), v.pdf.title), "PDF (*.pdf)")
         if not fn:
             return
         if self._save_to(v, fn, encryption=pymupdf.PDF_ENCRYPT_NONE):
-            self.status("Protection retirée.")
+            self.status(L("Protection retirée."))
 
     def compress(self):
         v = self.need_doc()
@@ -2075,19 +2088,18 @@ class MainWindow(QMainWindow):
 
         def job(prog):
             doc = pymupdf.open("pdf", data)
-            prog(0, 1, "Recompression des images…")
+            prog(0, 1, L("Recompression des images…"))
             ops.compress(doc, dpi, q, strip)
             return doc.tobytes(garbage=4, deflate=True, deflate_images=True, deflate_fonts=True,
                                use_objstms=True)
-        out = self.run_task("Compression…", job)
+        out = self.run_task(L("Compression…"), job)
         if out is None:
             return
         after = len(out)
         v.pdf.snapshot()
         v.pdf._restore(out)
         self.after_structure(v, v.current_page())
-        QMessageBox.information(self, APP_NAME, f"Taille : {before / 1e6:.2f} Mo → {after / 1e6:.2f} Mo "
-                                f"({(1 - after / max(1, before)) * 100:.0f} % gagnés).\n\nEnregistre pour conserver.")
+        QMessageBox.information(self, APP_NAME, L("Taille : {0:.2f} Mo → {1:.2f} Mo ({2:.0f} % gagnés).\n\nEnregistre pour conserver.", before / 1e6, after / 1e6, (1 - after / max(1, before)) * 100))
 
     def properties(self):
         v = self.need_doc()
@@ -2096,10 +2108,9 @@ class MainWindow(QMainWindow):
         doc = v.pdf.doc
         r = doc[v.current_page()].rect
         size = os.path.getsize(v.pdf.path) if v.pdf.path and os.path.exists(v.pdf.path) else 0
-        info = (f"Fichier : {v.pdf.path or '(non enregistré)'}\nTaille : {size / 1e6:.2f} Mo — "
-                f"{doc.page_count} page(s) — page courante {r.width / 72 * 25.4:.0f} × {r.height / 72 * 25.4:.0f} mm\n"
-                f"Format : {doc.metadata.get('format', '')} — chiffré : {'oui' if v.pdf.protected else 'non'}"
-                f" — formulaire : {'oui' if doc.is_form_pdf else 'non'}")
+        info = (L("Fichier : {0}\nTaille : {1:.2f} Mo — {2} page(s) — page courante {3:.0f} × {4:.0f} mm\n"
+                  "Format : {5} — chiffré : {6} — formulaire : {7}",
+                  v.pdf.path or L('(non enregistré)'), size / 1e6, doc.page_count, r.width / 72 * 25.4, r.height / 72 * 25.4, doc.metadata.get('format', ''), L('oui') if v.pdf.protected else L('non'), L('oui') if doc.is_form_pdf else L('non')))
         d = MetadataDialog(self, doc.metadata, info)
         if d.exec():
             v.pdf.snapshot()
@@ -2112,38 +2123,60 @@ class MainWindow(QMainWindow):
     # ---------- aide ----------
     def about(self):
         QMessageBox.about(self, APP_NAME,
-                          f"<h3>{APP_NAME} {APP_VERSION}</h3>"
-                          "<p>Éditeur PDF : affichage, modification, annotations, formulaires, "
-                          "signatures, pages, conversions, OCR, protection.</p>"
-                          f"<p>Moteur : PyMuPDF {pymupdf.VersionBind} (MuPDF {pymupdf.VersionFitz}), Qt, "
-                          "pdf2docx, Tesseract (OCR), LibreOffice (conversions Office → PDF).</p>"
-                          "<p>Copyright (C) 2026 ACL. Logiciel libre sous licence <b>AGPL-3.0</b>, fourni sans aucune "
-                          "garantie.<br><a href='https://github.com/acl42-fr/pdf-studio'>Code source</a> — "
-                          "<a href='https://github.com/acl42-fr/pdf-studio/blob/main/COMPOSANTS.md'>Composants et "
-                          "licences</a></p>"
-                          "<p><b>Raccourcis</b> : Ctrl+O ouvrir, Ctrl+S enregistrer, Ctrl+Z/Y annuler/rétablir, "
-                          "Ctrl+F rechercher, Ctrl+molette zoom, Échap outil main, V sélection, "
-                          "T texte, E modifier texte, X ajouter texte, U surligner, F remplir.</p>")
+                          L("<h3>{0} {1}</h3><p>Éditeur PDF : affichage, modification, annotations, formulaires, "
+                            "signatures, pages, conversions, OCR, protection.</p><p>Moteur : PyMuPDF {2} (MuPDF "
+                            "{3}), Qt, pdf2docx, Tesseract (OCR), LibreOffice (conversions Office → "
+                            "PDF).</p><p>Copyright (C) 2026 ACL. Logiciel libre sous licence <b>AGPL-3.0</b>, fourni "
+                            "sans aucune garantie.<br><a href='https://github.com/acl42-fr/pdf-studio'>Code "
+                            "source</a> — <a "
+                            "href='https://github.com/acl42-fr/pdf-studio/blob/main/COMPOSANTS.md'>Composants et "
+                            "licences</a></p><p><b>Raccourcis</b> : Ctrl+O ouvrir, Ctrl+S enregistrer, Ctrl+Z/Y "
+                            "annuler/rétablir, Ctrl+F rechercher, Ctrl+molette zoom, Échap outil main, V sélection, "
+                            "T texte, E modifier texte, X ajouter texte, U surligner, F remplir.</p>",
+                            APP_NAME, APP_VERSION, pymupdf.VersionBind, pymupdf.VersionFitz))
 
     def register_open_with(self):
         if not getattr(sys, "frozen", False):
-            QMessageBox.information(self, APP_NAME, "Disponible uniquement depuis l'exe.")
+            QMessageBox.information(self, APP_NAME, L("Disponible uniquement depuis l'exe."))
             return
         try:
             wininteg.register()
         except Exception as e:
-            QMessageBox.warning(self, APP_NAME, f"Échec : {e}")
+            QMessageBox.warning(self, APP_NAME, L("Échec : {0}", e))
             return
-        if QMessageBox.question(self, APP_NAME, "PDF Studio est maintenant dans le menu Démarrer, dans "
+        if QMessageBox.question(self, APP_NAME, L("PDF Studio est maintenant dans le menu Démarrer, dans "
                                 "« Ouvrir avec » et dans les applications installées.\n\nPour en faire le lecteur "
                                 "PDF par défaut, Windows impose de le choisir dans Paramètres > Applications par "
-                                "défaut. Ouvrir ces paramètres ?") == QMessageBox.Yes:
+                                "défaut. Ouvrir ces paramètres ?")) == QMessageBox.Yes:
             os.startfile("ms-settings:defaultapps?registeredAppUser=" + APP_NAME)
 
     # ---------- paramètres ----------
     def show_guide(self):
         from .guide import GuideDialog
         GuideDialog(self).exec()
+
+    def change_lang(self, code):
+        if code == (self.settings.value("lang", "") or LANG):
+            return
+        self.settings.setValue("lang", code)
+        if code == LANG:
+            return
+        # question posée dans la langue choisie, pas dans l'ancienne
+        t = i18n.load(code)
+        box = QMessageBox(QMessageBox.Question, APP_NAME,
+                          t.get("La langue changera au prochain démarrage.\n\nRedémarrer PDF Studio maintenant ?",
+                                "La langue changera au prochain démarrage.\n\nRedémarrer PDF Studio maintenant ?"),
+                          parent=self)
+        now = box.addButton(t.get("Redémarrer", "Redémarrer"), QMessageBox.AcceptRole)
+        box.addButton(t.get("Plus tard", "Plus tard"), QMessageBox.RejectRole)
+        box.exec()
+        if box.clickedButton() is now:
+            self.restart_files = []
+            if self.close():
+                self.restart_files = [self.docs.widget(i).pdf.path for i in range(self.docs.count())
+                                      if self.docs.widget(i).pdf.path]
+            else:
+                self.restart_files = None
 
     def set_dark(self, dark):
         self.dark = dark
@@ -2176,49 +2209,49 @@ class MainWindow(QMainWindow):
                                        if self._upd.result else None)
             self._upd.start()
             return
-        info = self.run_task("Recherche de mises à jour…", lambda prog: updater.latest(repo))
+        info = self.run_task(L("Recherche de mises à jour…"), lambda prog: updater.latest(repo))
         if info:
             self._update_found(info, silent=False)
 
     def _update_found(self, info, silent):
         if not updater.is_newer(info["version"]):
             if not silent:
-                QMessageBox.information(self, APP_NAME, f"Tu as la dernière version ({APP_VERSION}).")
+                QMessageBox.information(self, APP_NAME, L("Tu as la dernière version ({0}).", APP_VERSION))
             return
         notes = info["notes"].strip()[:1500]
         if silent:
-            self.acts["update"].setText("Mise à jour\ndisponible")
-            self.status(f"Nouvelle version {info['version']} disponible : onglet Paramètres > Mises à jour.", 0)
+            self.acts["update"].setText(L("Mise à jour\ndisponible"))
+            self.status(L("Nouvelle version {0} disponible : onglet Paramètres > Mises à jour.", info['version']), 0)
             # une seule alerte par version et par session (la vérification se répète toutes les 24 h)
             if getattr(self, "_alerted", None) == info["version"]:
                 return
             self._alerted = info["version"]
-            box = QMessageBox(QMessageBox.Information, "Nouvelle version disponible",
-                              f"PDF Studio {info['version'].lstrip('v')} est disponible "
-                              f"(version actuelle : {APP_VERSION}).\n\n{notes}", parent=self)
-            now = box.addButton("Installer maintenant", QMessageBox.AcceptRole)
-            box.addButton("Plus tard", QMessageBox.RejectRole)
+            box = QMessageBox(QMessageBox.Information, L("Nouvelle version disponible"),
+                              L("PDF Studio {0} est disponible (version actuelle : {1}).\n\n{2}", info['version'].lstrip('v'), APP_VERSION, notes), parent=self)
+            now = box.addButton(L("Installer maintenant"), QMessageBox.AcceptRole)
+            box.addButton(L("Plus tard"), QMessageBox.RejectRole)
             box.setDefaultButton(now)
             box.exec()
             if box.clickedButton() is not now:
                 return
-        elif QMessageBox.question(self, APP_NAME, f"Version {info['version']} disponible (actuelle : {APP_VERSION})."
-                                  f"\n\n{notes}\n\nTélécharger et installer maintenant ? PDF Studio va redémarrer.") != QMessageBox.Yes:
+        elif QMessageBox.question(self, APP_NAME, L("Version {0} disponible (actuelle : {1}).\n\n{2}\n\nTélécharger et installer maintenant ? "
+                                                    "PDF Studio va redémarrer.",
+                                                    info['version'], APP_VERSION, notes)) != QMessageBox.Yes:
             return
         if not info["url"]:
             QDesktopServices.openUrl(QUrl(info["page"]))
             return
         if not getattr(sys, "frozen", False):
-            QMessageBox.information(self, APP_NAME, "Installation automatique possible uniquement depuis l'exe.")
+            QMessageBox.information(self, APP_NAME, L("Installation automatique possible uniquement depuis l'exe."))
             return
         for i in range(self.docs.count()):
             self.docs.setCurrentIndex(i)
             if not self.maybe_save(self.docs.widget(i)):
                 return
-        path = self.run_task("Téléchargement de la mise à jour…", lambda prog: updater.download(info["url"], prog))
+        path = self.run_task(L("Téléchargement de la mise à jour…"), lambda prog: updater.download(info["url"], prog))
         if not path:
             return
-        if self.run_task("Préparation de l'installation…", lambda prog: updater.install(path, prog)):
+        if self.run_task(L("Préparation de l'installation…"), lambda prog: updater.install(path, prog)):
             for i in range(self.docs.count()):
                 self.docs.widget(i).pdf.modified = False
             self.settings.setValue("geometry", self.saveGeometry())
@@ -2353,11 +2386,11 @@ def main():
     theme.apply(app, STYLE, dark)
     icons_mod.CURRENT["color"] = theme.ICON_COLOR[dark]
     app.setWindowIcon(app_icon())
-    # boutons standard (Oui, Non, Annuler…) en français
+    # boutons standard (Oui, Non, Annuler…) dans la langue de l'interface
     from PySide6.QtCore import QTranslator, QLibraryInfo, QLocale
-    QLocale.setDefault(QLocale(QLocale.French, QLocale.France))
+    QLocale.setDefault(QLocale(LANG))
     app._tr = []
-    for name in ("qtbase_fr", "qt_fr"):
+    for name in (f"qtbase_{LANG}", f"qt_{LANG}") + (("qtbase_pt_BR",) if LANG == "pt" else ()):
         tr = QTranslator(app)
         if tr.load(name, QLibraryInfo.path(QLibraryInfo.TranslationsPath)):
             app.installTranslator(tr)
@@ -2393,4 +2426,10 @@ def main():
         win._upd_timer.timeout.connect(lambda: win.settings.value("autoupdate", True, type=bool)
                                        and win.check_updates())
         win._upd_timer.start(24 * 3600 * 1000)
-    sys.exit(app.exec())
+    code = app.exec()
+    if win.restart_files is not None:
+        inst.release()   # sinon la nouvelle fenêtre transmettrait ses fichiers à celle-ci
+        cmd = [sys.executable] if getattr(sys, "frozen", False) else [sys.executable, sys.argv[0]]
+        subprocess.Popen(cmd + win.restart_files, close_fds=True,
+                         env=dict(os.environ, PYINSTALLER_RESET_ENVIRONMENT="1"))
+    sys.exit(code)

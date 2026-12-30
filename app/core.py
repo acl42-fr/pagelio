@@ -3,8 +3,10 @@ import os
 import sys
 import pymupdf
 
+from .i18n import L
+
 APP_NAME = "PDF Studio"
-APP_VERSION = "1.3.1"
+APP_VERSION = "1.4.0"
 
 
 def resource_path(*parts):
@@ -99,7 +101,7 @@ class PdfDoc:
             self.doc = pymupdf.open()
         else:
             self.doc = self._open_bytes(data, path)
-        self.title = title or (os.path.basename(path) if path else "Sans titre.pdf")
+        self.title = title or (os.path.basename(path) if path else L("Sans titre.pdf"))
         self.modified = False
         self.embedded_fonts = False
         self._undo = []
@@ -291,6 +293,6 @@ def parse_ranges(text, n):
         else:
             a = b = int(part)
         if a < 1 or b > n or a > b:
-            raise ValueError(f"Plage invalide : {part} (document de {n} pages)")
+            raise ValueError(L("Plage invalide : {0} (document de {1} pages)", part, n))
         out.extend(range(a - 1, b))
     return out
