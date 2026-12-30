@@ -1,5 +1,8 @@
 # PDF Studio
 
+Logiciel libre sous licence [AGPL-3.0](LICENSE). Copyright (C) 2026 ACL. Fourni sans aucune garantie.
+Composants tiers et leurs licences : [COMPOSANTS.md](COMPOSANTS.md).
+
 Éditeur PDF pour Windows 11 (Python, PySide6, PyMuPDF).
 
 - **Lancer** : `dist\PDF Studio\PDF Studio.exe` (raccourci sur le Bureau).

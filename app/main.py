@@ -2117,6 +2117,10 @@ class MainWindow(QMainWindow):
                           "signatures, pages, conversions, OCR, protection.</p>"
                           f"<p>Moteur : PyMuPDF {pymupdf.VersionBind} (MuPDF {pymupdf.VersionFitz}), Qt, "
                           "pdf2docx, Tesseract (OCR), LibreOffice (conversions Office → PDF).</p>"
+                          "<p>Copyright (C) 2026 ACL. Logiciel libre sous licence <b>AGPL-3.0</b>, fourni sans aucune "
+                          "garantie.<br><a href='https://github.com/acl42-fr/pdf-studio'>Code source</a> — "
+                          "<a href='https://github.com/acl42-fr/pdf-studio/blob/main/COMPOSANTS.md'>Composants et "
+                          "licences</a></p>"
                           "<p><b>Raccourcis</b> : Ctrl+O ouvrir, Ctrl+S enregistrer, Ctrl+Z/Y annuler/rétablir, "
                           "Ctrl+F rechercher, Ctrl+molette zoom, Échap outil main, V sélection, "
                           "T texte, E modifier texte, X ajouter texte, U surligner, F remplir.</p>")

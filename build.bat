@@ -3,6 +3,7 @@ rem Construit dist\PDF Studio\ (exe), dist\PDF-Studio-Setup-X.exe (installeur) e
 cd /d "%~dp0"
 ".venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean --windowed --name "PDF Studio" ^
   --icon assets\pdfstudio.ico --add-data "tessdata;tessdata" ^
+  --add-data "LICENSE;." --add-data "COMPOSANTS.md;." --add-data "licences;licences" ^
   --collect-data pdf2docx ^
   --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets ^
   --exclude-module PySide6.QtWebEngineQuick --exclude-module PySide6.Qt3DCore ^
