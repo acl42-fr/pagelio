@@ -34,7 +34,7 @@ def keys():
               "Toutes", "Page courante", "Pages choisies", "Couleur", "Noir et blanc", "Adapter à la feuille",
               "Taille réelle"],
              list(D.BlankPageDialog.SIZES), [n for n, _ in D.PrintDialog.DUPLEX], [n for n, _ in D.EditLineDialog.FONTS],
-             ["La langue changera au prochain démarrage.\n\nRedémarrer PDF Studio maintenant ?", "Redémarrer",
+             ["La langue changera au prochain démarrage.\n\nRedémarrer Pagelio maintenant ?", "Redémarrer",
               "Plus tard"]]
     for lst in lists:
         out.update(dict.fromkeys(lst, 1))

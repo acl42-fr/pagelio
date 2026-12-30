@@ -7,7 +7,8 @@ import sys
 from .core import APP_NAME, APP_VERSION
 
 PROGID = "PDFStudio.Document"
-EXE_NAME = "PDF Studio.exe"
+EXE_NAME = "Pagelio.exe"
+OLD_NAME, OLD_EXE = "PDF Studio", "PDF Studio.exe"   # nom jusqu'à la 1.4.0
 UNINSTALL_KEY = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\PDFStudio"
 
 
@@ -60,6 +61,7 @@ def register():
                                                   "ApplicationIcon": ico})
     _set(H, r"Software\PDFStudio\Capabilities\FileAssociations", {".pdf": PROGID})
     _set(H, r"Software\RegisteredApplications", {APP_NAME: r"Software\PDFStudio\Capabilities"})
+    _forget_old(H, cmd, ico)
     if by_setup():
         # l'installeur a sa propre entrée de désinstallation : on retire l'éventuelle ancienne
         try:
@@ -84,6 +86,50 @@ def register():
     return True
 
 
+def _forget_old(H, cmd, ico):
+    """Retire de Windows l'ancien nom de l'appli (doublon dans « Ouvrir avec »)."""
+    import winreg
+    try:
+        with winreg.OpenKey(H, r"Software\RegisteredApplications", 0, winreg.KEY_SET_VALUE) as k:
+            winreg.DeleteValue(k, OLD_NAME)
+    except OSError:
+        pass
+    old = rf"Software\Classes\Applications\{OLD_EXE}"
+    chosen = ""
+    try:
+        with winreg.OpenKey(H, r"Software\Microsoft\Windows\CurrentVersion\Explorer\FileExts\.pdf\UserChoice") as k:
+            chosen = winreg.QueryValueEx(k, "ProgId")[0]
+    except OSError:
+        pass
+    if chosen.lower() == rf"applications\{OLD_EXE}".lower():
+        # l'ancien exe est l'application par défaut : on le fait pointer vers le nouveau
+        _set(H, old, {"FriendlyAppName": APP_NAME})
+        _set(H, old + r"\DefaultIcon", {"": ico})
+        _set(H, old + r"\shell\open\command", {"": cmd})
+    else:
+        _delete_tree(H, old)
+    if not by_setup():
+        try:
+            os.remove(os.path.join(os.path.dirname(start_menu_lnk()), OLD_NAME + ".lnk"))
+        except OSError:
+            pass
+
+
+def _delete_tree(H, path):
+    import winreg
+    try:
+        with winreg.OpenKey(H, path, 0, winreg.KEY_ALL_ACCESS) as k:
+            while True:
+                try:
+                    sub = winreg.EnumKey(k, 0)
+                except OSError:
+                    break
+                _delete_tree(H, path + "\\" + sub)
+        winreg.DeleteKey(H, path)
+    except OSError:
+        pass
+
+
 def _shortcut(lnk, exe):
     ps = ("$s=(New-Object -ComObject WScript.Shell).CreateShortcut($env:LNK);"
           "$s.TargetPath=$env:EXE;$s.WorkingDirectory=Split-Path $env:EXE;$s.IconLocation=$env:EXE+',0';$s.Save()")
@@ -95,24 +141,11 @@ def _shortcut(lnk, exe):
 def unregister():
     import winreg
     H = winreg.HKEY_CURRENT_USER
-
-    def delete_tree(path):
-        try:
-            with winreg.OpenKey(H, path, 0, winreg.KEY_ALL_ACCESS) as k:
-                while True:
-                    try:
-                        sub = winreg.EnumKey(k, 0)
-                    except OSError:
-                        break
-                    delete_tree(path + "\\" + sub)
-            winreg.DeleteKey(H, path)
-        except OSError:
-            pass
     for p in (rf"Software\Classes\{PROGID}", rf"Software\Classes\Applications\{EXE_NAME}",
-              r"Software\PDFStudio", UNINSTALL_KEY):
-        delete_tree(p)
+              rf"Software\Classes\Applications\{OLD_EXE}",               r"Software\PDFStudio", UNINSTALL_KEY):
+        _delete_tree(H, p)
     for path, name in ((r"Software\Classes\.pdf\OpenWithProgids", PROGID),
-                       (r"Software\RegisteredApplications", APP_NAME)):
+                       (r"Software\RegisteredApplications", APP_NAME), (r"Software\RegisteredApplications", OLD_NAME)):
         try:
             with winreg.OpenKey(H, path, 0, winreg.KEY_SET_VALUE) as k:
                 winreg.DeleteValue(k, name)

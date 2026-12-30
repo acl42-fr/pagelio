@@ -1,4 +1,4 @@
-"""Fenêtre principale de PDF Studio."""
+"""Fenêtre principale de Pagelio."""
 import json
 import os
 import subprocess
@@ -2127,9 +2127,9 @@ class MainWindow(QMainWindow):
                             "signatures, pages, conversions, OCR, protection.</p><p>Moteur : PyMuPDF {2} (MuPDF "
                             "{3}), Qt, pdf2docx, Tesseract (OCR), LibreOffice (conversions Office → "
                             "PDF).</p><p>Copyright (C) 2026 ACL. Logiciel libre sous licence <b>AGPL-3.0</b>, fourni "
-                            "sans aucune garantie.<br><a href='https://github.com/acl42-fr/pdf-studio'>Code "
+                            "sans aucune garantie.<br><a href='https://github.com/acl42-fr/pagelio'>Code "
                             "source</a> — <a "
-                            "href='https://github.com/acl42-fr/pdf-studio/blob/main/COMPOSANTS.md'>Composants et "
+                            "href='https://github.com/acl42-fr/pagelio/blob/main/COMPOSANTS.md'>Composants et "
                             "licences</a></p><p><b>Raccourcis</b> : Ctrl+O ouvrir, Ctrl+S enregistrer, Ctrl+Z/Y "
                             "annuler/rétablir, Ctrl+F rechercher, Ctrl+molette zoom, Échap outil main, V sélection, "
                             "T texte, E modifier texte, X ajouter texte, U surligner, F remplir.</p>",
@@ -2144,7 +2144,7 @@ class MainWindow(QMainWindow):
         except Exception as e:
             QMessageBox.warning(self, APP_NAME, L("Échec : {0}", e))
             return
-        if QMessageBox.question(self, APP_NAME, L("PDF Studio est maintenant dans le menu Démarrer, dans "
+        if QMessageBox.question(self, APP_NAME, L("Pagelio est maintenant dans le menu Démarrer, dans "
                                 "« Ouvrir avec » et dans les applications installées.\n\nPour en faire le lecteur "
                                 "PDF par défaut, Windows impose de le choisir dans Paramètres > Applications par "
                                 "défaut. Ouvrir ces paramètres ?")) == QMessageBox.Yes:
@@ -2164,8 +2164,8 @@ class MainWindow(QMainWindow):
         # question posée dans la langue choisie, pas dans l'ancienne
         t = i18n.load(code)
         box = QMessageBox(QMessageBox.Question, APP_NAME,
-                          t.get("La langue changera au prochain démarrage.\n\nRedémarrer PDF Studio maintenant ?",
-                                "La langue changera au prochain démarrage.\n\nRedémarrer PDF Studio maintenant ?"),
+                          t.get("La langue changera au prochain démarrage.\n\nRedémarrer Pagelio maintenant ?",
+                                "La langue changera au prochain démarrage.\n\nRedémarrer Pagelio maintenant ?"),
                           parent=self)
         now = box.addButton(t.get("Redémarrer", "Redémarrer"), QMessageBox.AcceptRole)
         box.addButton(t.get("Plus tard", "Plus tard"), QMessageBox.RejectRole)
@@ -2227,7 +2227,7 @@ class MainWindow(QMainWindow):
                 return
             self._alerted = info["version"]
             box = QMessageBox(QMessageBox.Information, L("Nouvelle version disponible"),
-                              L("PDF Studio {0} est disponible (version actuelle : {1}).\n\n{2}", info['version'].lstrip('v'), APP_VERSION, notes), parent=self)
+                              L("Pagelio {0} est disponible (version actuelle : {1}).\n\n{2}", info['version'].lstrip('v'), APP_VERSION, notes), parent=self)
             now = box.addButton(L("Installer maintenant"), QMessageBox.AcceptRole)
             box.addButton(L("Plus tard"), QMessageBox.RejectRole)
             box.setDefaultButton(now)
@@ -2235,7 +2235,7 @@ class MainWindow(QMainWindow):
             if box.clickedButton() is not now:
                 return
         elif QMessageBox.question(self, APP_NAME, L("Version {0} disponible (actuelle : {1}).\n\n{2}\n\nTélécharger et installer maintenant ? "
-                                                    "PDF Studio va redémarrer.",
+                                                    "Pagelio va redémarrer.",
                                                     info['version'], APP_VERSION, notes)) != QMessageBox.Yes:
             return
         if not info["url"]:

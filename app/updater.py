@@ -10,7 +10,7 @@ import zipfile
 from .core import APP_VERSION
 from .i18n import L
 
-DEFAULT_REPO = "acl42-fr/pdf-studio"
+DEFAULT_REPO = "acl42-fr/pagelio"
 UA = {"User-Agent": "PDFStudio-updater", "Accept": "application/vnd.github+json"}
 
 

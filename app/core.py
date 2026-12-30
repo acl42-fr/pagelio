@@ -5,8 +5,8 @@ import pymupdf
 
 from .i18n import L
 
-APP_NAME = "PDF Studio"
-APP_VERSION = "1.4.0"
+APP_NAME = "Pagelio"
+APP_VERSION = "1.5.0"
 
 
 def resource_path(*parts):
@@ -17,6 +17,8 @@ def resource_path(*parts):
 
 def data_dir():
     d = os.path.join(os.environ.get("APPDATA", os.path.expanduser("~")), "PDFStudio")
+    # dossier, réglages, ProgID et AppId gardent l'ancien nom : les changer ferait perdre signatures,
+    # réglages et application PDF par défaut aux installations existantes
     os.makedirs(d, exist_ok=True)
     return d
 

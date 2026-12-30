@@ -1,12 +1,14 @@
-# PDF Studio
+# Pagelio
+
+*Anciennement « Pagelio » (jusqu'à la version 1.4.0). Les identifiants internes gardent l'ancien nom pour ne perdre ni réglages, ni signatures, ni association PDF.*
 
 Logiciel libre sous licence [AGPL-3.0](LICENSE). Copyright (C) 2026 ACL. Fourni sans aucune garantie.
 Composants tiers et leurs licences : [COMPOSANTS.md](COMPOSANTS.md).
 
 Éditeur PDF pour Windows 11 (Python, PySide6, PyMuPDF).
 
-- **Lancer** : `dist\PDF Studio\PDF Studio.exe` (raccourci sur le Bureau).
-- **Installer** : `dist\PDF-Studio-Setup-X.exe` (sans droits administrateur, dans le profil).
+- **Lancer** : `dist\Pagelio\Pagelio.exe` (raccourci sur le Bureau).
+- **Installer** : `dist\Pagelio-Setup-X.exe` (sans droits administrateur, dans le profil).
 - **Reconstruire** : `build.bat` (exe, installeur et zip, environ 3 min ; nécessite Inno Setup 6).
 - **Lancer depuis les sources** : `.venv\Scripts\python.exe run.py`.
 - **Dépendances** (versions figées) : `.venv\Scripts\python.exe -m pip install -r requirements.txt`.

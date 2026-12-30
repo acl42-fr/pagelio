@@ -9,7 +9,7 @@ if sys.stderr is None:
 
 
 def selftest(src, outdir):
-    """Vérifie les conversions dans l'exe : PDF Studio.exe --selftest fichier.pdf dossier"""
+    """Vérifie les conversions dans l'exe : Pagelio.exe --selftest fichier.pdf dossier"""
     import os
     import traceback
     import pymupdf
@@ -43,8 +43,8 @@ if __name__ == "__main__":
     elif len(sys.argv) == 2 and sys.argv[1] == "--uninstall":
         import ctypes
         from app import wininteg
-        if ctypes.windll.user32.MessageBoxW(None, "Désinstaller PDF Studio ?\n(tes signatures enregistrées sont conservées)",
-                                            "PDF Studio", 0x24) == 6:
+        if ctypes.windll.user32.MessageBoxW(None, "Désinstaller Pagelio ?\n(tes signatures enregistrées sont conservées)",
+                                            "Pagelio", 0x24) == 6:
             wininteg.unregister()
             folder = os.path.dirname(sys.executable)
             internal = os.path.join(folder, "_internal")

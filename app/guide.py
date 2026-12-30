@@ -8,7 +8,7 @@ from .i18n import L
 SECTIONS = [
     (L("Démarrer"), L("""
 <p>Ouvre un PDF avec <b>Ouvrir</b> (Ctrl+O), en le <b>glissant</b> dans la fenêtre, ou par un clic droit
-sur le fichier &gt; <i>Ouvrir avec</i> &gt; PDF Studio.
+sur le fichier &gt; <i>Ouvrir avec</i> &gt; Pagelio.
 Si l'appli est déjà ouverte, le PDF s'ajoute en <b>onglet</b> dans la même fenêtre.</p>
 <p>Le <b>ruban</b> en haut regroupe les outils par onglet. Le <b>panneau de gauche</b> affiche les pages,
 signets, commentaires, champs de formulaire et la recherche.</p>
@@ -98,7 +98,7 @@ Windows demande de le choisir dans ses paramètres.</p>
 class GuideDialog(QDialog):
     def __init__(self, parent=None):
         super().__init__(parent)
-        self.setWindowTitle(L("Mode d'emploi — PDF Studio"))
+        self.setWindowTitle(L("Mode d'emploi — Pagelio"))
         self.resize(820, 560)
         lay = QVBoxLayout(self)
         h = QHBoxLayout()

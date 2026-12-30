@@ -1,6 +1,6 @@
 # Composants tiers
 
-PDF Studio est distribué sous licence [AGPL-3.0](LICENSE). Il embarque les composants ci-dessous, chacun sous sa
+Pagelio est distribué sous licence [AGPL-3.0](LICENSE). Il embarque les composants ci-dessous, chacun sous sa
 propre licence. Liste générée par `tools_licences.py`.
 
 | Composant | Version | Licence | Texte |
