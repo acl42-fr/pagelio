@@ -1,4 +1,4 @@
-<p align="center"><img src="assets/pdfstudio.png" width="96" alt="Icône de Pagelio"></p>
+<p align="center"><img src="assets/pagelio.png" width="96" alt="Icône de Pagelio"></p>
 
 # Pagelio
 

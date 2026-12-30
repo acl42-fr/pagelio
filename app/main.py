@@ -2130,7 +2130,10 @@ class MainWindow(QMainWindow):
                             "sans aucune garantie.<br><a href='https://github.com/acl42-fr/pagelio'>Code "
                             "source</a> — <a "
                             "href='https://github.com/acl42-fr/pagelio/blob/main/COMPOSANTS.md'>Composants et "
-                            "licences</a></p><p><b>Raccourcis</b> : Ctrl+O ouvrir, Ctrl+S enregistrer, Ctrl+Z/Y "
+                            "licences</a></p>"
+                            "<p><a href='https://github.com/acl42-fr/pagelio/issues/new'>"
+                            "Envoyer une remarque ou signaler un bug</a> (compte GitHub nécessaire)</p>"
+                            "<p><b>Raccourcis</b> : Ctrl+O ouvrir, Ctrl+S enregistrer, Ctrl+Z/Y "
                             "annuler/rétablir, Ctrl+F rechercher, Ctrl+molette zoom, Échap outil main, V sélection, "
                             "T texte, E modifier texte, X ajouter texte, U surligner, F remplir.</p>",
                             APP_NAME, APP_VERSION, pymupdf.VersionBind, pymupdf.VersionFitz))

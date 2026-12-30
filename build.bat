@@ -2,7 +2,7 @@
 rem Construit dist\Pagelio\ (exe), dist\Pagelio-Setup-X.exe (installeur) et dist\Pagelio-X.zip
 cd /d "%~dp0"
 ".venv\Scripts\python.exe" -m PyInstaller --noconfirm --clean --windowed --name "Pagelio" ^
-  --icon assets\pdfstudio.ico --add-data "tessdata;tessdata" ^
+  --icon assets\pagelio.ico --add-data "tessdata;tessdata" ^
   --add-data "LICENSE;." --add-data "COMPOSANTS.md;." --add-data "licences;licences" --add-data "langues;langues" ^
   --collect-data pdf2docx ^
   --exclude-module PySide6.QtWebEngineCore --exclude-module PySide6.QtWebEngineWidgets ^

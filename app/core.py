@@ -6,7 +6,7 @@ import pymupdf
 from .i18n import L
 
 APP_NAME = "Pagelio"
-APP_VERSION = "1.5.0"
+APP_VERSION = "1.5.1"
 
 
 def resource_path(*parts):

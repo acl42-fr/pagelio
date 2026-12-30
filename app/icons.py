@@ -1,6 +1,7 @@
 """Icônes dessinées à partir de la police Segoe Fluent Icons / MDL2 de Windows."""
-from PySide6.QtCore import Qt, QRectF
-from PySide6.QtGui import QIcon, QPixmap, QPainter, QFont, QColor, QFontDatabase
+from PySide6.QtCore import QPointF, QRectF, Qt
+from PySide6.QtGui import (QColor, QFont, QFontDatabase, QIcon, QLinearGradient, QPainter, QPainterPath, QPixmap,
+                           QPolygonF)
 
 GLYPHS = {
     "open": "", "save": "", "saveas": "", "print": "",
@@ -73,21 +74,41 @@ def icon(name, color=None, size=32):
 
 
 def app_icon():
-    """Icône de l'application : feuille rouge « PDF »."""
+    """Icône de l'application : un « P » découpé dans une feuille au coin plié."""
     ic = QIcon()
-    for s in (16, 24, 32, 48, 64, 128, 256):
-        pm = QPixmap(s, s)
-        pm.fill(Qt.transparent)
-        p = QPainter(pm)
-        p.setRenderHint(QPainter.Antialiasing)
-        p.setBrush(QColor("#c62828"))
-        p.setPen(Qt.NoPen)
-        p.drawRoundedRect(QRectF(s * 0.08, s * 0.04, s * 0.84, s * 0.92), s * 0.12, s * 0.12)
-        p.setPen(QColor("white"))
-        f = QFont("Segoe UI", max(4, int(s * 0.26)))
-        f.setBold(True)
-        p.setFont(f)
-        p.drawText(QRectF(0, 0, s, s), Qt.AlignCenter, "PDF")
-        p.end()
-        ic.addPixmap(pm)
+    for s in (16, 20, 24, 32, 40, 48, 64, 128, 256):
+        ic.addPixmap(_app_pixmap(s))
     return ic
+
+
+def _app_pixmap(s):
+    # dessin sur une grille de 32 ; les petites tailles occupent toute la largeur pour rester lisibles
+    pm = QPixmap(s, s)
+    pm.fill(Qt.transparent)
+    p = QPainter(pm)
+    p.setRenderHint(QPainter.Antialiasing)
+    p.scale(s / 32, s / 32)
+    p.setPen(Qt.NoPen)
+    g = QLinearGradient(0, 0, 32, 32)
+    g.setColorAt(0, QColor("#14a89a"))
+    g.setColorAt(1, QColor("#0b5f73"))
+    p.setBrush(g)
+    m = 0 if s < 32 else 1
+    p.drawRoundedRect(QRectF(m, m, 32 - 2 * m, 32 - 2 * m), 7, 7)
+    leaf = QPainterPath()
+    leaf.moveTo(8, 6)
+    leaf.lineTo(18, 6)
+    leaf.lineTo(24, 12)
+    leaf.lineTo(24, 17)
+    leaf.quadTo(24, 20, 21, 20)
+    leaf.lineTo(14, 20)
+    leaf.lineTo(14, 26)
+    leaf.lineTo(8, 26)
+    leaf.closeSubpath()
+    leaf.addRect(QRectF(14, 12, 4, 4))   # creux du P (remplissage pair-impair)
+    p.setBrush(QColor("white"))
+    p.drawPath(leaf)
+    p.setBrush(QColor("#ffb84d"))
+    p.drawPolygon(QPolygonF([QPointF(18, 6), QPointF(24, 12), QPointF(18, 12)]))
+    p.end()
+    return pm
